@@ -3,8 +3,6 @@ import subprocess
 import json
 import datetime
 
-from lazr.restfulclient import _json
-
 
 def filter(string, ch):
     str = string.replace(ch, "")
@@ -26,12 +24,80 @@ def p_dateTimeToDict(DateTime):
                       'time': str(pre_parse[3 + k])}
     return obj_date
 
+def is_valid_args(args, isChain = False, isHash = False):
+    err = None
+    valid = True
+    if args.get("net", None) == None:
+        err = {"error":{"code":3, "msg":"The chain network with which the work will take place is not specified."}}
+        valid = False
+    if isChain == True:
+        if args.get("chain", None) == None:
+            err = {"error":{"code":4, "msg":"The chain is not specified in the network."}}
+            valid = False
+    if isHash == True:
+        if args.get("hash", None) == None:
+            err = {"error":{"code":5, "msg":"The hash of the event dag is not specified."}}
+            valid = False
+    return (valid, err)
+
+def handler_expl(sh, httpCode):
+    pre_args = sh.query.split("&")
+    args = dict()
+    for item in pre_args:
+        tmp = item.split("=")
+        args[tmp[0]] = tmp[1]
+    method = args.get("method", None)
+    ret_str = "Hello world! This is API for blockchain explorer"
+    if method is None:
+        ret_str = "{\"error\":{\"code\":2, \"msg\":\"The API method to call is not specified.\"}}"
+        sh.replyAdd(ret_str.encode('utf-8'))
+        httpCode.set(200)
+        return
+    net = args.get("net", None)
+    if method == "dagList":
+        chain = args.get("chain", None)
+        val = is_valid_args(args, True)
+        if val[0] is False:
+            ret_str = json.dumps(val[1])
+            sh.replyAdd(ret_str.encode('utf-8'))
+            httpCode.set(200)
+            return
+        else:
+            res_json = process_dagListInfo(net, chain)
+            sh.replyAdd(json.dumps(res_json).encode('utf-8'))
+            httpCode.set(200)
+            return
+    elif method == "dag":
+        val = is_valid_args(args, True, True)
+        if val[0] is False:
+            ret_str = json.dumps(val[1])
+            sh.replyAdd(ret_str.encode('utf-8'))
+            httpCode.set(200)
+            return
+        else:
+            chain = args.get('chain', None)
+            hash = args.get('hash', None)
+            ret_str = json.dumps(process_dagInfo(net, chain, hash))
+    # elif method == "txList":
+    # elif method == "tx":
+    # elif method == "w_addr":
+    else:
+        ret_str = "{\"error\":{\"code\":4, \"msg\":\"The specified "+method+" method is not handled by this API.\"}}"
+        sh.replyAdd(ret_str.encode('utf-8'))
+        httpCode.set(200)
+        return
+    sh.replyAdd(ret_str.encode('utf-8'))
+    httpCode.set(200)
+
 def dagListInfo(params, response):
+    response.Result = json.dumps(process_dagListInfo(params[0], params[1]))
+
+def process_dagListInfo(net, chain):
     cli = subprocess.run([
         "/opt/cellframe-node/bin/cellframe-node-cli",
         "dag",
-        "-net", params[0],
-        "-chain", params[1],
+        "-net", net,
+        "-chain", chain,
         "event", "list", "-from", "events"
     ], stdout=subprocess.PIPE)
     pre_parse = str(cli.stdout).split('\\n')
@@ -45,16 +111,18 @@ def dagListInfo(params, response):
         event_date = p_dateTimeToDict(pre_parse[i].split("=")[1])
         events.append({"hash":event_hash, "date": event_date});
     res_obj = {'net': pre_parse_header[0], 'chain': pre_parse_header[1], 'events': events}
-    response.Result = json.dumps(res_obj)
-    pass
+    return res_obj
 
 def dagInfo(params, response):
+    response.Result = json.dumps(process_dagInfo(params[0], params[1], params[2]))
+
+def process_dagInfo(net, chain, hash):
     cli = subprocess.run([
         "/opt/cellframe-node/bin/cellframe-node-cli",
         "dag",
-        "-net", params[0],
-        "-chain", params[1],
-        "event", "dump", "-event", params[2], "-from", "events"
+        "-net", net,
+        "-chain", chain,
+        "event", "dump", "-event", hash, "-from", "events"
     ], stdout=subprocess.PIPE)
     pre_parse = str(cli.stdout).split('\\n')
     i = 0
@@ -101,8 +169,7 @@ def dagInfo(params, response):
         'data_size': data_size,
         'signs': signs
     }
-    response.Result = json.dumps(dag_event)
-    pass
+    return dag_event
 
 def txListInfo(params, response):
     if len(params) == 1:
@@ -126,8 +193,12 @@ def txListInfo(params, response):
         for datum in datums:
             if datum.isDatumTX():
                 datum_tx = datum.getDatumTX()
+                items = datum_tx.getItems()
+                for item in items:
+                    print(type(item))
                 transactions.append({'hash': str(datum_tx.hash), 'dateTime': p_dateTimeToDict(datum_tx.dateCreated)})
         atom_ptr_and_size = chain.atomIterGetNext(atom_iter)
+        print("_____")
     res = {'transactions': transactions}
     response.Result = json.dumps(res)
     pass
@@ -138,6 +209,20 @@ def txInfo(params, response):
         "-hash", params[1],
         "-net", params[0]
     ], stdout=subprocess.PIPE)
+    chain_net = API_CellFrame.ChainNet.byName(params[0])
+    if chain_net is None:
+        response.Error = (3, "Can't search network with name: " + params[0])
+        return
+    ledger = chain_net.getLedger()
+    print(params[1])
+    datum_hash = API_CellFrame.ChainHashFast.strToHashFast(params[1])
+    datum_tx = ledger.txFindByHash(datum_hash[1])
+    if datum_tx is None:
+        response.Error = (2, "Can't items for transaction with hash: "+str(datum_hash[1]))
+        return
+    items = datum_tx.getItems()
+    for item in items:
+        print(type(item))
     response.Result = str(cli.stdout)
     pass
 
@@ -156,6 +241,9 @@ def walletInfo(params, response):
     response.Result = json.dumps(res)
 
 def init():
+    sc = API_CellFrame.ServerCore()
+    API_CellFrame.AppContext.getServer(sc)
+    API_CellFrame.HttpSimple.addProc(sc, "/expl", 14000, handler_expl)
     API_CellFrame.JSONRPCRequest.registrationHandler("dagListInfo", dagListInfo)
     API_CellFrame.JSONRPCRequest.registrationHandler("dagInfo", dagInfo)
     API_CellFrame.JSONRPCRequest.registrationHandler("txInfo", txInfo)
