@@ -24,7 +24,7 @@ def p_dateTimeToDict(DateTime):
                       'time': str(pre_parse[3 + k])}
     return obj_date
 
-def is_valid_args(args, isChain = False, isHash = False):
+def is_valid_args(args, isChain = False, isHash = False, isAddr = False):
     err = None
     valid = True
     if args.get("net", None) == None:
@@ -36,7 +36,11 @@ def is_valid_args(args, isChain = False, isHash = False):
             valid = False
     if isHash == True:
         if args.get("hash", None) == None:
-            err = {"error":{"code":5, "msg":"The hash of the event dag is not specified."}}
+            err = {"error":{"code":5, "msg":"The hash of the hash is not specified."}}
+            valid = False
+    if isAddr == True:
+        if args.get("addr", None) == None:
+            err = {"error": {"code": 6, "msg": "The hash of the addr is not specified."}}
             valid = False
     return (valid, err)
 
@@ -78,9 +82,37 @@ def handler_expl(sh, httpCode):
             chain = args.get('chain', None)
             hash = args.get('hash', None)
             ret_str = json.dumps(process_dagInfo(net, chain, hash))
-    # elif method == "txList":
-    # elif method == "tx":
-    # elif method == "w_addr":
+    elif method == "txList":
+        val = is_valid_args(args, True)
+        if val[0] is False:
+            ret_str = json.dumps(val[1])
+            sh.replyAdd(ret_str.encode('utf-8'))
+            httpCode.set(200)
+            return
+        else:
+            chain = args.get('chain', None)
+            ret_str = json.dumps(process_txListInfo(net, chain))
+    elif method == "tx":
+        val = is_valid_args(args, False, True)
+        if val[0] is False:
+            ret_str = json.dumps(val[1])
+            sh.replyAdd(ret_str.encode('utf-8'))
+            httpCode.set(200)
+            return
+        else:
+            hash = args.get('hash')
+            ret_str = json.dumps(process_txInfo(net,hash))
+            return
+    elif method == "w_addr":
+        val = is_valid_args(args, False, False, True)
+        if val[0] is False:
+            ret_str = json.dumps(val[1])
+            sh.replyAdd(ret_str.encode('utf-8'))
+            httpCode.set(200)
+            return
+        else:
+            addr = args.get('addr')
+            ret_str = json.dumps(process_walletInfo(addr))
     else:
         ret_str = "{\"error\":{\"code\":4, \"msg\":\"The specified "+method+" method is not handled by this API.\"}}"
         sh.replyAdd(ret_str.encode('utf-8'))
@@ -101,9 +133,7 @@ def process_dagListInfo(net, chain):
         "event", "list", "-from", "events"
     ], stdout=subprocess.PIPE)
     pre_parse = str(cli.stdout).split('\\n')
-    print(pre_parse)
     pre_parse_header = pre_parse[0].split(":")[0].split(".")
-    print(pre_parse_header)
     events = []
     for i in range(1, len(pre_parse) - 3):
         event_hash = pre_parse[i].split(":")[0]
@@ -127,7 +157,6 @@ def process_dagInfo(net, chain, hash):
     pre_parse = str(cli.stdout).split('\\n')
     i = 0
     for e in pre_parse:
-        print(str(i)+"= "+e)
         i+=1
     event = pre_parse[0].split(" ")[1]
     event = filter(event, ":")
@@ -172,18 +201,21 @@ def process_dagInfo(net, chain, hash):
     return dag_event
 
 def txListInfo(params, response):
-    if len(params) == 1:
-        cli = subprocess.run([
-            "/opt/cellframe-node/bin/cellframe-node-cli",
-            "ledger", "tx", "-all", "-net", params[0], "-H", "hex"
-        ], stdout=subprocess.PIPE)
-    else:
-        cli = subprocess.run([
-            "/opt/cellframe-node/bin/cellframe-node-cli",
-            "ledger", "tx", "-all", "-net", params[0], "-chain", params[1], "-H", "hex"
-        ], stdout=subprocess.PIPE)
-    chain_net = API_CellFrame.ChainNet.byName(params[0])
-    chain =  chain_net.getChainByName(params[1])
+    response.Result = json.dumps(process_txListInfo(params[0], params[1]))
+
+def process_txListInfo(net, chain):
+    # if  == 1:
+    #     cli = subprocess.run([
+    #         "/opt/cellframe-node/bin/cellframe-node-cli",
+    #         "ledger", "tx", "-all", "-net", net, "-H", "hex"
+    #     ], stdout=subprocess.PIPE)
+    # else:
+    #     cli = subprocess.run([
+    #         "/opt/cellframe-node/bin/cellframe-node-cli",
+    #         "ledger", "tx", "-all", "-net", net, "-chain", chain, "-H", "hex"
+    #     ], stdout=subprocess.PIPE)
+    chain_net = API_CellFrame.ChainNet.byName(net)
+    chain =  chain_net.getChainByName(chain)
     ledger = chain_net.getLedger()
     atom_iter = chain.createAtomItem()
     atom_ptr_and_size = chain.atomIterGetFirst(atom_iter)
@@ -194,14 +226,23 @@ def txListInfo(params, response):
             if datum.isDatumTX():
                 datum_tx = datum.getDatumTX()
                 items = datum_tx.getItems()
+                obj_in = None
+                obj_out = None
+                obj_token = None
                 for item in items:
-                    print(type(item))
-                transactions.append({'hash': str(datum_tx.hash), 'dateTime': p_dateTimeToDict(datum_tx.dateCreated)})
+                    if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
+                        obj_in = {'prev_idx':item.prevIdx}
+                    elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
+                        obj_out = {'addr':str(item.addr), 'value':item.value}
+                transactions.append({
+                    'hash': str(datum_tx.hash),
+                    'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
+                    'in': obj_in,
+                    'out': obj_out
+                })
         atom_ptr_and_size = chain.atomIterGetNext(atom_iter)
-        print("_____")
     res = {'transactions': transactions}
-    response.Result = json.dumps(res)
-    pass
+    return res
 
 def txInfo(params, response):
     cli = subprocess.run([
@@ -214,20 +255,22 @@ def txInfo(params, response):
         response.Error = (3, "Can't search network with name: " + params[0])
         return
     ledger = chain_net.getLedger()
-    print(params[1])
     datum_hash = API_CellFrame.ChainHashFast.strToHashFast(params[1])
     datum_tx = ledger.txFindByHash(datum_hash[1])
     if datum_tx is None:
         response.Error = (2, "Can't items for transaction with hash: "+str(datum_hash[1]))
         return
     items = datum_tx.getItems()
-    for item in items:
-        print(type(item))
+    # for item in items:
+    #     print(type(item))
     response.Result = str(cli.stdout)
     pass
 
 def walletInfo(params, response):
-    addr = API_CellFrame.ChainAddr.fromStr(params[0])
+    response.Result = json.dumps(process_walletInfo(params[0]))
+
+def process_walletInfo(addr):
+    addr = API_CellFrame.ChainAddr.fromStr(addr)
     net_id = addr.getNetId()
     chain_net =  API_CellFrame.ChainNet.byId(net_id)
     ledger = chain_net.getLedger()
@@ -237,8 +280,8 @@ def walletInfo(params, response):
         for token in tokens:
             balance = ledger.calcBalance(addr, token)
             arr_tokens.append({'token':token, 'coins': balance[0], 'datoshi':balance[1]})
-    res = {'addr': params[0], "net": chain_net.getName(), "balance": arr_tokens}
-    response.Result = json.dumps(res)
+    res = {'addr': addr, "net": chain_net.getName(), "balance": arr_tokens}
+    return res
 
 def init():
     sc = API_CellFrame.ServerCore()
