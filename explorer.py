@@ -101,8 +101,8 @@ def handler_expl(sh, httpCode):
             return
         else:
             hash = args.get('hash')
-            ret_str = json.dumps(process_txInfo(net,hash))
-            return
+            tx = process_txInfo(net,hash)
+            ret_str = json.dumps(tx[0])
     elif method == "w_addr":
         val = is_valid_args(args, False, False, True)
         if val[0] is False:
@@ -226,45 +226,84 @@ def process_txListInfo(net, chain):
             if datum.isDatumTX():
                 datum_tx = datum.getDatumTX()
                 items = datum_tx.getItems()
-                obj_in = None
-                obj_out = None
+                # obj_in = None
+                # obj_out = None
                 obj_token = None
                 for item in items:
-                    if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
-                        obj_in = {'prev_idx':item.prevIdx}
-                    elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-                        obj_out = {'addr':str(item.addr), 'value':item.value}
+                    if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                        obj_token = {
+                            'ticker':item.ticker,
+                            'emissionHash': str(item.tokenEmissionHash)
+                        }
                 transactions.append({
                     'hash': str(datum_tx.hash),
                     'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
-                    'in': obj_in,
-                    'out': obj_out
+                    'token': obj_token
                 })
         atom_ptr_and_size = chain.atomIterGetNext(atom_iter)
     res = {'transactions': transactions}
     return res
 
 def txInfo(params, response):
-    cli = subprocess.run([
-        "/opt/cellframe-node/bin/cellframe-node-cli", "ledger", "tx", "info",
-        "-hash", params[1],
-        "-net", params[0]
-    ], stdout=subprocess.PIPE)
-    chain_net = API_CellFrame.ChainNet.byName(params[0])
+    res = process_txInfo(params[0], params[1])
+    if res[1] is False:
+        response.error = json.dumps(res[0])
+    else:
+        response.Result = json.dumps(res[0])
+
+def process_txInfo(net, hash):
+    chain_net = API_CellFrame.ChainNet.byName(net)
     if chain_net is None:
-        response.Error = (3, "Can't search network with name: " + params[0])
-        return
+        return ({"code":30, "error": "Can't search network with name: " + net}, False)
     ledger = chain_net.getLedger()
-    datum_hash = API_CellFrame.ChainHashFast.strToHashFast(params[1])
+    datum_hash = API_CellFrame.ChainHashFast.strToHashFast(hash)
     datum_tx = ledger.txFindByHash(datum_hash[1])
     if datum_tx is None:
-        response.Error = (2, "Can't items for transaction with hash: "+str(datum_hash[1]))
-        return
+        return ({"code":20, "error": "Can't items for transaction with hash: "+str(datum_hash[1])}, False)
     items = datum_tx.getItems()
-    # for item in items:
-    #     print(type(item))
-    response.Result = str(cli.stdout)
-    pass
+    tx_in = []
+    tx_out = []
+    tx_sig = []
+    tx_token = []
+    for item in items:
+        if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
+            tx_in.append({'prevHash':str(item.prevHash), 'prevIdx': item.prevIdx})
+        elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
+            tx_out.append({'addr': str(item.addr), 'value': item.value})
+        elif str(type(item)) == "<class 'CellFrame.ChainTxSig'>":
+            sign = item.sign
+            sig_size = item.sigSize
+            pkey = sign.pkey
+            tx_sig.append({
+                'size':sig_size,
+                'sign':{
+                    'type':str(sign.type),
+                    'size':sign.size,
+                    'pkey':{
+                        'type': str(pkey.type),
+                        'hash': str(pkey.hash),
+                        'size': pkey.size
+                    }
+                }
+            })
+        elif str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+            tx_token.append(
+                {
+                    'ticker':item.ticker,
+                    'emissionHash': str(item.tokenEmissionHash)
+                }
+            )
+            # tx_item.append({})
+        # else:
+        print(type(item))
+    transaction = {
+        'hash': str(datum_tx.hash),
+        'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
+        'in': tx_in,
+        'out': tx_out,
+        'sig': tx_sig
+    }
+    return (transaction, True)
 
 def walletInfo(params, response):
     response.Result = json.dumps(process_walletInfo(params[0]))
