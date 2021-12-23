@@ -237,15 +237,18 @@ def process_txListInfo(net):
                         if datum.isDatumTX():
                             datum_tx = datum.getDatumTX()
                             items = datum_tx.getItems()
-                            obj_token = []
+                            obj_token = None
                             obj_out = []
                             for item in items:
                                 if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
                                     obj_out.append({'addr':str(item.addr), 'value':item.value})
                                 if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-                                    obj_token.append({'ticker': item.ticker})
+                                    obj_token = {'ticker': item.ticker,
+                                                 'emissionHash': str(item.tokenEmissionHash),
+                                                 'emissionChainId': str(item.tokenEmissionChainId)
+                                                 }
                             obj_tx = {
-                                'hash': str(datum_tx.hash),
+                                'hash': filter(str(datum_tx.hash), '\u0000'),
                                 'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
                                 'out': obj_out,
                                 'token': obj_token
@@ -276,12 +279,12 @@ def process_txInfo(net, hash):
     datum_hash = API_CellFrame.ChainHashFast.strToHashFast(hash)
     datum_tx = ledger.txFindByHash(datum_hash[1])
     if datum_tx is None:
-        return ({"code":20, "error": "Can't items for transaction with hash: "+str(datum_hash[1])}, False)
+        return ({"code":20, "error": "Can't items for transaction with hash: "+hash}, False)
     items = datum_tx.getItems()
     tx_in = []
     tx_out = []
-    tx_sig = []
-    tx_token = []
+    tx_sig = None
+    tx_token = None
     for item in items:
         if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
             tx_in.append({'prevHash':str(item.prevHash), 'prevIdx': item.prevIdx})
@@ -291,25 +294,23 @@ def process_txInfo(net, hash):
             sign = item.sign
             sig_size = item.sigSize
             pkey = sign.pkey
-            tx_sig.append({
+            tx_sig = {
                 'size':sig_size,
                 'sign':{
                     'type':str(sign.type),
                     'size':sign.size,
                     'pkey':{
                         'type': str(pkey.type),
-                        'hash': str(pkey.hash),
-                        'size': pkey.size
+                        'hash': str(pkey.hash)
                     }
                 }
-            })
+            }
         elif str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-            tx_token.append(
-                {
-                    'ticker':item.ticker,
-                    'emissionHash': str(item.tokenEmissionHash)
-                }
-            )
+            tx_token = {
+                'ticker':item.ticker,
+                'emissionHash': str(item.tokenEmissionHash),
+                'emissionChainId': str(item.tokenEmissionChainId)
+            }
             # tx_item.append({})
         # else:
     transaction = {
