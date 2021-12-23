@@ -3,6 +3,16 @@ import subprocess
 import json
 import datetime
 
+chains_for_net = [
+    {
+        'net': 'kelvin-testnet',
+        'chains':['plasma', 'zerochain']
+    },
+    {
+        'net': 'subzero',
+        'chains': ['support', 'zerochain']
+    }
+]
 
 def filter(string, ch):
     str = string.replace(ch, "")
@@ -83,15 +93,7 @@ def handler_expl(sh, httpCode):
             hash = args.get('hash', None)
             ret_str = json.dumps(process_dagInfo(net, chain, hash))
     elif method == "txList":
-        val = is_valid_args(args, True)
-        if val[0] is False:
-            ret_str = json.dumps(val[1])
-            sh.replyAdd(ret_str.encode('utf-8'))
-            httpCode.set(200)
-            return
-        else:
-            chain = args.get('chain', None)
-            ret_str = json.dumps(process_txListInfo(net, chain))
+        ret_str = json.dumps(process_txListInfo(net))
     elif method == "tx":
         val = is_valid_args(args, False, True)
         if val[0] is False:
@@ -201,9 +203,9 @@ def process_dagInfo(net, chain, hash):
     return dag_event
 
 def txListInfo(params, response):
-    response.Result = json.dumps(process_txListInfo(params[0], params[1]))
+    response.Result = json.dumps(process_txListInfo(params[0]))
 
-def process_txListInfo(net, chain):
+def process_txListInfo(net):
     # if  == 1:
     #     cli = subprocess.run([
     #         "/opt/cellframe-node/bin/cellframe-node-cli",
@@ -215,32 +217,47 @@ def process_txListInfo(net, chain):
     #         "ledger", "tx", "-all", "-net", net, "-chain", chain, "-H", "hex"
     #     ], stdout=subprocess.PIPE)
     chain_net = API_CellFrame.ChainNet.byName(net)
-    chain =  chain_net.getChainByName(chain)
-    ledger = chain_net.getLedger()
-    atom_iter = chain.createAtomItem()
-    atom_ptr_and_size = chain.atomIterGetFirst(atom_iter)
     transactions = []
-    while atom_ptr_and_size[0] != None and atom_ptr_and_size[1] > 0:
-        datums = chain.atomGetDatums(atom_ptr_and_size[0], atom_ptr_and_size[1])
-        for datum in datums:
-            if datum.isDatumTX():
-                datum_tx = datum.getDatumTX()
-                items = datum_tx.getItems()
-                # obj_in = None
-                # obj_out = None
-                obj_token = None
-                for item in items:
-                    if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-                        obj_token = {
-                            'ticker':item.ticker,
-                            'emissionHash': str(item.tokenEmissionHash)
+    for net_name in chains_for_net:
+        if net_name['net'] == net:
+            for chain_name in net_name['chains']:
+                chain =  chain_net.getChainByName(chain_name)
+                atom_iter = chain.createAtomItem()
+                atom_ptr_and_size = chain.atomIterGetFirst(atom_iter)
+                if atom_ptr_and_size == None:
+                    return {
+                        "error":{
+                            "code":7,
+                            "msg":"It looks like the "+net+" network is not synchronized new, because the atoms are missing."
                         }
-                transactions.append({
-                    'hash': str(datum_tx.hash),
-                    'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
-                    'token': obj_token
-                })
-        atom_ptr_and_size = chain.atomIterGetNext(atom_iter)
+                    }
+                while atom_ptr_and_size[0] != None and atom_ptr_and_size[1] > 0:
+                    datums = chain.atomGetDatums(atom_ptr_and_size[0], atom_ptr_and_size[1])
+                    for datum in datums:
+                        if datum.isDatumTX():
+                            datum_tx = datum.getDatumTX()
+                            items = datum_tx.getItems()
+                            obj_token = []
+                            obj_out = []
+                            for item in items:
+                                if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
+                                    obj_out.append({'addr':str(item.addr), 'value':item.value})
+                                if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                                    obj_token.append({'ticker': item.ticker})
+                            obj_tx = {
+                                'hash': str(datum_tx.hash),
+                                'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
+                                'out': obj_out,
+                                'token': obj_token
+                            }
+                            append = True
+                            for tx in transactions:
+                                if tx == obj_tx:
+                                    append = False
+                                    break
+                            if append:
+                                transactions.append(obj_tx)
+                    atom_ptr_and_size = chain.atomIterGetNext(atom_iter)
     res = {'transactions': transactions}
     return res
 
@@ -295,13 +312,13 @@ def process_txInfo(net, hash):
             )
             # tx_item.append({})
         # else:
-        print(type(item))
     transaction = {
         'hash': str(datum_tx.hash),
         'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
         'in': tx_in,
         'out': tx_out,
-        'sig': tx_sig
+        'sig': tx_sig,
+        'token': tx_token
     }
     return (transaction, True)
 
@@ -326,9 +343,9 @@ def init():
     sc = API_CellFrame.ServerCore()
     API_CellFrame.AppContext.getServer(sc)
     API_CellFrame.HttpSimple.addProc(sc, "/expl", 14000, handler_expl)
-    API_CellFrame.JSONRPCRequest.registrationHandler("dagListInfo", dagListInfo)
-    API_CellFrame.JSONRPCRequest.registrationHandler("dagInfo", dagInfo)
-    API_CellFrame.JSONRPCRequest.registrationHandler("txInfo", txInfo)
-    API_CellFrame.JSONRPCRequest.registrationHandler("txListInfo", txListInfo)
-    API_CellFrame.JSONRPCRequest.registrationHandler("walletInfo", walletInfo)
+    #API_CellFrame.JSONRPCRequest.registrationHandler("dagListInfo", dagListInfo)
+    #API_CellFrame.JSONRPCRequest.registrationHandler("dagInfo", dagInfo)
+    #API_CellFrame.JSONRPCRequest.registrationHandler("txInfo", txInfo)
+    #API_CellFrame.JSONRPCRequest.registrationHandler("txListInfo", txListInfo)
+    #API_CellFrame.JSONRPCRequest.registrationHandler("walletInfo", walletInfo)
     return 0
