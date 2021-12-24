@@ -127,13 +127,9 @@ def dagListInfo(params, response):
     response.Result = json.dumps(process_dagListInfo(params[0], params[1]))
 
 def process_dagListInfo(net, chain):
-    cli = subprocess.run([
-        "/opt/cellframe-node/bin/cellframe-node-cli",
-        "dag",
-        "-net", net,
-        "-chain", chain,
-        "event", "list", "-from", "events"
-    ], stdout=subprocess.PIPE)
+    str_cmd = '/opt/cellframe-node/bin/cellframe-node-cli dag -net '+net+' -chain '+chain+' event list -from events'
+    subprocess.run(str_cmd, shell=True, stdout=subprocess.PIPE)
+    cli = subprocess.run(str_cmd, shell=True, stdout=subprocess.PIPE)
     pre_parse = str(cli.stdout).split('\\n')
     pre_parse_header = pre_parse[0].split(":")[0].split(".")
     events = []
@@ -149,13 +145,8 @@ def dagInfo(params, response):
     response.Result = json.dumps(process_dagInfo(params[0], params[1], params[2]))
 
 def process_dagInfo(net, chain, hash):
-    cli = subprocess.run([
-        "/opt/cellframe-node/bin/cellframe-node-cli",
-        "dag",
-        "-net", net,
-        "-chain", chain,
-        "event", "dump", "-event", hash, "-from", "events"
-    ], stdout=subprocess.PIPE)
+    cmd = "/opt/cellframe-node/bin/cellframe-node-cli dag -net "+net+" -chain "+chain+" event dump -event "+hash+" -from events"
+    cli = subprocess.run(cmd, shell=True, stdout=subprocess.PIPE)
     pre_parse = str(cli.stdout).split('\\n')
     i = 0
     for e in pre_parse:
