@@ -241,7 +241,7 @@ def process_txListInfo(net):
                             obj_tx = {
                                 'hash': filter(str(datum_tx.hash), '\u0000'),
                                 'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
-                                'out': obj_out,
+                                # 'out': obj_out,
                                 'token': obj_token
                             }
                             append = True
