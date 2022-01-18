@@ -266,9 +266,10 @@ def process_txInfo(net, hash):
     chain_net = API_CellFrame.ChainNet.byName(net)
     if chain_net is None:
         return ({"code":30, "error": "Can't search network with name: " + net}, False)
-    ledger = chain_net.getLedger()
+    # ledger = chain_net.getLedger()
     datum_hash = API_CellFrame.ChainHashFast.strToHashFast(hash)
-    datum_tx = ledger.txFindByHash(datum_hash[1])
+    # datum_tx = ledger.txFindByHash(datum_hash[1])
+    datum_tx = chain_net.getTxByHash(datum_hash[1])
     if datum_tx is None:
         return ({"code":20, "error": "Can't items for transaction with hash: "+hash}, False)
     items = datum_tx.getItems()
@@ -278,34 +279,35 @@ def process_txInfo(net, hash):
     tx_token = None
     for item in items:
         if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
-            tx_in.append({'prevHash':str(item.prevHash), 'prevIdx': item.prevIdx})
+            tx_in.append({'prevHash':filter(str(item.prevHash), '\u0000'), 'prevIdx': item.prevIdx})
         elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-            tx_out.append({'addr': str(item.addr), 'value': item.value})
+            tx_out.append({'addr': str(item.addr), 'value': API_CellFrame.ChainCommon.balanceToCoins(item.value)})
         elif str(type(item)) == "<class 'CellFrame.ChainTxSig'>":
             sign = item.sign
             sig_size = item.sigSize
-            pkey = sign.pkey
+            # pkey = sign.pkey
             tx_sig = {
                 'size':sig_size,
                 'sign':{
                     'type':str(sign.type),
                     'size':sign.size,
-                    'pkey':{
-                        'type': str(pkey.type),
-                        'hash': str(pkey.hash)
-                    }
+                    # 'pkey':{
+                        # 'type': str(pkey.type),
+                        # 'hash': filter(str(pkey.hash), '\u0000')
+                    # }
+                    'pkeyHash':filter(str(sign.pkeyHash), '\u0000')
                 }
             }
         elif str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
             tx_token = {
                 'ticker':item.ticker,
-                'emissionHash': str(item.tokenEmissionHash),
+                'emissionHash': filter(str(item.tokenEmissionHash), '\u0000'),
                 'emissionChainId': str(item.tokenEmissionChainId)
             }
             # tx_item.append({})
         # else:
     transaction = {
-        'hash': str(datum_tx.hash),
+        'hash': filter(str(datum_tx.hash), '\u0000'),
         'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
         'in': tx_in,
         'out': tx_out,
@@ -334,7 +336,7 @@ def process_walletInfo(addr):
 def init():
     sc = API_CellFrame.ServerCore()
     API_CellFrame.AppContext.getServer(sc)
-    API_CellFrame.HttpSimple.addProc(sc, "/expl", 14000, handler_expl)
+    API_CellFrame.HttpSimple.addProc(sc, "/expl", 56000, handler_expl)
     #API_CellFrame.JSONRPCRequest.registrationHandler("dagListInfo", dagListInfo)
     #API_CellFrame.JSONRPCRequest.registrationHandler("dagInfo", dagInfo)
     #API_CellFrame.JSONRPCRequest.registrationHandler("txInfo", txInfo)
