@@ -304,6 +304,11 @@ def process_txInfo(net, hash):
                 'emissionHash': filter(str(item.tokenEmissionHash), '\u0000'),
                 'emissionChainId': str(item.tokenEmissionChainId)
             }
+        if tx_token == None:
+            ticker = ledger.txGetTokenTickerByHash(datum_hash[1])
+            tx_token = {
+                'ticker': ticker
+            }
             # tx_item.append({})
         # else:
     transaction = {
