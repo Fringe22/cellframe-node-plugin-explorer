@@ -197,17 +197,8 @@ def txListInfo(params, response):
     response.Result = json.dumps(process_txListInfo(params[0]))
 
 def process_txListInfo(net):
-    # if  == 1:
-    #     cli = subprocess.run([
-    #         "/opt/cellframe-node/bin/cellframe-node-cli",
-    #         "ledger", "tx", "-all", "-net", net, "-H", "hex"
-    #     ], stdout=subprocess.PIPE)
-    # else:
-    #     cli = subprocess.run([
-    #         "/opt/cellframe-node/bin/cellframe-node-cli",
-    #         "ledger", "tx", "-all", "-net", net, "-chain", chain, "-H", "hex"
-    #     ], stdout=subprocess.PIPE)
     chain_net = API_CellFrame.ChainNet.byName(net)
+    ledger = chain_net.getLedger()
     transactions = []
     for net_name in chains_for_net:
         if net_name['net'] == net:
@@ -235,9 +226,15 @@ def process_txListInfo(net):
                                     obj_out.append({'addr':str(item.addr), 'value':item.value})
                                 if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
                                     obj_token = {'ticker': item.ticker,
-                                                 'emissionHash': str(item.tokenEmissionHash),
+                                                 'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
                                                  'emissionChainId': str(item.tokenEmissionChainId)
                                                  }
+                            if obj_token == None:
+                                ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
+                                if ticker != None:
+                                    obj_token = {
+                                        'ticker': ticker
+                                    }
                             obj_tx = {
                                 'hash': filter(str(datum_tx.hash), '\u0000'),
                                 'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
@@ -266,7 +263,7 @@ def process_txInfo(net, hash):
     chain_net = API_CellFrame.ChainNet.byName(net)
     if chain_net is None:
         return ({"code":30, "error": "Can't search network with name: " + net}, False)
-    # ledger = chain_net.getLedger()
+    ledger = chain_net.getLedger()
     datum_hash = API_CellFrame.ChainHashFast.strToHashFast(hash)
     # datum_tx = ledger.txFindByHash(datum_hash[1])
     datum_tx = chain_net.getTxByHash(datum_hash[1])
