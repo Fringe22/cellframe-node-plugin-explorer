@@ -123,6 +123,32 @@ def handler_expl(sh, httpCode):
     sh.replyAdd(ret_str.encode('utf-8'))
     httpCode.set(200)
 
+def getSignsDictInArr(signs, chain_net):
+    signs_array = []
+    for sig in signs:
+        type = sig.type
+        print(type)
+        pkey = sig.pkey
+        pkey_type = pkey.type
+        # pkey_hash = pkey.hash
+        pkey_size = pkey.size
+        pkey_dict = {
+            'type': str(pkey_type),
+            'size': pkey_size
+        }
+        pkey_hash = sig.pkeyHash
+        chid = chain_net.id
+        addr = API_CellFrame.ChainAddr.fill(sig.type, pkey_hash, chid)
+        sig_dict = {
+            'type': str(sig.type),
+            'pkey': pkey_dict,
+            'pkey_hash': filter(str(pkey_hash), '\u0000'),
+            'size': str(sig.size),
+            'addr': filter(str(addr), '\u0000')
+        }
+        signs_array.append(sig_dict)
+    return signs_array
+
 def dagListInfo(params, response):
     response.Result = json.dumps(process_dagListInfo(params[0], params[1]))
 
@@ -145,53 +171,83 @@ def dagInfo(params, response):
     response.Result = json.dumps(process_dagInfo(params[0], params[1], params[2]))
 
 def process_dagInfo(net, chain, hash):
-    cmd = "/opt/cellframe-node/bin/cellframe-node-cli dag -net "+net+" -chain "+chain+" event dump -event "+hash+" -from events"
-    cli = subprocess.run(cmd, shell=True, stdout=subprocess.PIPE)
-    pre_parse = str(cli.stdout).split('\\n')
-    i = 0
-    for e in pre_parse:
-        i+=1
-    event = pre_parse[0].split(" ")[1]
-    event = filter(event, ":")
-    ver_event = filter(pre_parse[1].split(":")[1], " ")
-    cell_id = filter(pre_parse[2].split(":")[1], " ")
-    chain_id = filter(pre_parse[3].split(":")[1], " ")
-    ts_create_tmp = pre_parse[4].split(":")
-    ts_create_tmp[1] = ts_create_tmp[1][1:]
-    ts_create = p_dateTimeToDict(ts_create_tmp[1]+":"+ts_create_tmp[2]+":"+ts_create_tmp[3])
-    links_count = int(pre_parse[6].split(":")[2])
-    hashes = []
-    if links_count > 0:
-        for i in range(1, links_count+1):
-            hashes.append(filter(pre_parse[6+i].split(":")[1], " "))
-    datum_size = filter(pre_parse[7+links_count].split(":")[2], " ")
-    datum_version = filter(pre_parse[8+links_count].split("=")[1], " ")
-    datum_type_id = filter(pre_parse[9+links_count].split("=")[1], " ")
-    datum_ts_created = p_dateTimeToDict(pre_parse[10+links_count].split("=")[1])
-    data_size = pre_parse[12+links_count].split("=")[1]
-    count_signs = int(pre_parse[13+links_count].split(":")[2])
-    signs=[]
-    if count_signs > 0:
-        for i in range(1, count_signs + 1):
-            t = pre_parse[13+i+links_count].split(":")
-            signs.append({'type': filter(t[1].split("\\")[0], " "), 'addr': filter(t[2], " ")})
-    dag_event={
-        'event': event,
-        'version':ver_event,
-        'cell_id': cell_id,
-        'cain_id': chain_id,
-        'created': ts_create,
-        'hashes': hashes,
-        'datum': {
-            'size': datum_size,
-            'version': datum_version,
-            'type_id': datum_type_id,
-            'created': datum_ts_created
-        },
-        'data_size': data_size,
-        'signs': signs
-    }
-    return dag_event
+    chain_net = API_CellFrame.ChainNet.byName(net)
+    chain = chain_net.getChainByName(chain_name)
+    event_hash = API_CellFrame.ChainHashFast.strToHashFast(hash)
+    print(event_hash[1])
+    dag = chain.getDag()
+    event = dag.findByHash(event_hash[1])
+    if event == None:
+        return {
+            "error": {
+                "code": 14,
+                "msg": "Datum in the network and chain by hash was not found."
+            }
+        }
+    else:
+        links = event.links
+        links_arr = []
+        for link in links:
+            links_arr.append(filter(str(link), '\u0000'))
+        datum = event.datum
+        inf_datum_data = None
+        if datum.isDatumTX() == True:
+            tx = datum.getDatumTX()
+            inf_datum_data = {
+                'tx':{
+                    'hash': filter(str(tx.hash), '\u0000')
+                }
+            }
+        if datum.isDatumTokenEmission() == True:
+            token_e = datum.getDatumTokenEmission()
+            data = None
+            if token_e.typeStr == "TOKEN_EMISSION_TYPE_AUTH":
+                auth_data = token_e.data
+                auth_signs = getSignsDictInArr(auth_data, chain_net)
+                data = {
+                    "auth": auth_signs
+                }
+            else:
+                data = token_e.data
+            inf_datum_data = {
+                'token_emission':{
+                    'version': token_e.version,
+                    'type': token_e.typeStr,
+                    'ticker': token_e.ticker,
+                    'addr': filter(str(token_e.addr),'\u0000'),
+                    'value': token_e.value,
+                    'data': data
+                }
+            }
+        if datum.isDatumToken() == True:
+            token_decl = datum.getDatumToken()
+            inf_datum_data = {
+                'token_decl':{
+                    'ticker': token_decl.ticker,
+                    'type': token_decl.typeStr,
+                    'data': token_decl.data
+                }
+            }
+        datum_dict = {
+            'size': datum.getSize(),
+            'version': datum.versionStr,
+            'created': p_dateTimeToDict(datum.tsCreated),
+            'type': datum.getTypeStr(),
+            'data': inf_datum_data
+        }
+        signs = event.signs
+        signs_array = getSignsDictInArr(signs, chain_net)
+        dag_event = {
+            'version': event.version,
+            'round_id': event.roundId,
+            'cell_id': str(event.cellId),
+            'chain_id': str(event.chainId),
+            'created': p_dateTimeToDict(event.created),
+            'hashes': links_arr,
+            'datum': datum_dict,
+            'signs': signs_array
+        }
+        return dag_event
 
 def txListInfo(params, response):
     response.Result = json.dumps(process_txListInfo(params[0]))
