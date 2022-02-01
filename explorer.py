@@ -56,6 +56,11 @@ def is_valid_args(args, isChain = False, isHash = False, isAddr = False):
 
 def handler_expl(sh, httpCode):
     pre_args = sh.query.split("&")
+    if pre_args[0] == sh.query:
+        ret_str = "Hello world! This is API for blockchain explorer"
+        sh.replyAdd(ret_str.encode('utf-8'))
+        httpCode.set(200)
+        return
     args = dict()
     for item in pre_args:
         tmp = item.split("=")
