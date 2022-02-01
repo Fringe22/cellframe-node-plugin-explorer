@@ -3,6 +3,8 @@ import subprocess
 import json
 import datetime
 
+from PIL.ImageChops import offset
+
 chains_for_net = [
     {
         'net': 'kelvin-testnet',
@@ -99,6 +101,48 @@ def handler_expl(sh, httpCode):
             ret_str = json.dumps(process_dagInfo(net, chain, hash))
     elif method == "txList":
         ret_str = json.dumps(process_txListInfo(net))
+    elif method == "txListCount":
+        tx_list = process_txListInfo(net)['transactions']
+        ret_obj = {
+            'net': net,
+            'countTx': str(len(tx_list))
+        }
+        ret_str = json.dumps(ret_obj)
+    elif method == "txListLimited":
+        count = args.get('count', None)
+        page = args.get('page', 1)
+        if count == None:
+            ret_str = "{\"error\":{\"code\":15, \"msg\":\"A request to increase the limited number of transactions must " \
+                      "take into account the number of parameters that sets the number of transactions displayed.\"}}"
+        else:
+            tx_list = process_txListInfo(net)['transactions']
+            lenght = len(tx_list)
+            if int(count) <= lenght:
+                if (int(page) == 1):
+                    offset = 0
+                else:
+                    offset = int(count) * int(page)
+                if offset < lenght:
+                    i_start = offset
+                    i_end = i_start + int(count) + 1
+                    if i_end > lenght:
+                        i_end = lenght
+                    tx_list.reverse()
+                    new_tx_list = []
+                    if i_start == i_end:
+                        new_tx_list.append(tx_list[i_start])
+                    for i in range(i_start, i_end):
+                        new_tx_list.append(tx_list[i])
+                    ret_str = json.dumps({'transactions': new_tx_list})
+                else:
+                    ret_str = "{\"error\":{\"code\":16, \"msg\":\"The number of displayed transactions and the page " \
+                              "number are incorrectly set, an error occurred, the offset is greater than the number" \
+                              " of transactions. \"}}"
+            else:
+                print("VTR2")
+                ret_str = "{\"error\":{\"code\":17, \"msg\":\"There was an error related to the fact that it is " \
+                          "required to display more transactions than there are in the chain or than remain in the " \
+                          "chain after the offset.\"}}"
     elif method == "tx":
         val = is_valid_args(args, False, True)
         if val[0] is False:
