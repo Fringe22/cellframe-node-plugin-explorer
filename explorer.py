@@ -36,6 +36,10 @@ def p_dateTimeToDict(DateTime):
                       'time': str(pre_parse[3 + k])}
     return obj_date
 
+def sort(data, name_object_dateTime):
+    res = sorted(data, key=lambda x: (x[name_object_dateTime]['year'], x[name_object_dateTime]['month'], x[name_object_dateTime]['day'], x[name_object_dateTime]['time']),reverse=True)
+    return res
+
 def is_valid_args(args, isChain = False, isHash = False, isAddr = False):
     err = None
     valid = True
@@ -88,6 +92,73 @@ def handler_expl(sh, httpCode):
             sh.replyAdd(json.dumps(res_json).encode('utf-8'))
             httpCode.set(200)
             return
+    elif method == "dagListCount":
+        chain = args.get("chain", None)
+        val = is_valid_args(args, True)
+        if val[0] is False:
+            ret_str = json.dumps(val[1])
+            sh.replyAdd(ret_str.encode('utf-8'))
+            httpCode.set(200)
+            return
+        else:
+            res_json = process_dagListInfo(net, chain)
+            sh.replyAdd(json.dumps({
+                'net':net,
+                'chain':chain,
+                'count':len(res_json['events'])
+            }).encode('utf-8'))
+            httpCode.set(200)
+            return
+    elif method == "dagListLimited":
+        chain = args.get("chain", None)
+        val = is_valid_args(args, True)
+        if val[0] is False:
+            ret_str = json.dumps(val[1])
+            sh.replyAdd(ret_str.encode('utf-8'))
+            httpCode.set(200)
+            return
+        else:
+            res_json = process_dagListInfo(net, chain)
+            events = res_json['events']
+            lenght = len(events)
+            count = args.get('count', None)
+            page = args.get('page', 1)
+            if count == None:
+                ret_str = "{\"error\":{\"code\":18, \"msg\":\"A request to increase the limited number of events must " \
+                          "take into account the number of parameters that sets the number of events displayed.\"}}"
+            else:
+                events = sort(events, 'date')
+                if int(count) <= lenght:
+                    if (int(page) == 1):
+                        offset = 0
+                    else:
+                        offset = int(count) * int(page)
+                    if offset < lenght:
+                        i_start = offset
+                        i_end = i_start + int(count) + 1
+                        if i_end > lenght:
+                            i_end = lenght
+                        new_event_list = []
+                        if i_start == i_end:
+                            new_event_list.append(events[i_start])
+                        for i in range(i_start, i_end):
+                            new_event_list.append(events[i])
+                        ret_str = json.dumps({
+                            'net': net,
+                            'chain': chain,
+                            'events': new_event_list
+                        })
+                    else:
+                        ret_str = "{\"error\":{\"code\":19, \"msg\":\"The number of displayed events and the page " \
+                                  "number are incorrectly set, an error occurred, the offset is greater than the number" \
+                                  " of events. \"}}"
+                else:
+                    ret_str = "{\"error\":{\"code\":20, \"msg\":\"There was an error related to the fact that it is " \
+                              "required to display more event than there are in the chain or than remain in the " \
+                              "chain after the offset.\"}}"
+            sh.replyAdd(json.dumps(ret_str).encode('utf-8'))
+            httpCode.set(200)
+            return
     elif method == "dag":
         val = is_valid_args(args, True, True)
         if val[0] is False:
@@ -116,6 +187,7 @@ def handler_expl(sh, httpCode):
                       "take into account the number of parameters that sets the number of transactions displayed.\"}}"
         else:
             tx_list = process_txListInfo(net)['transactions']
+            tx_list = sort(tx_list, 'dateTime')
             lenght = len(tx_list)
             if int(count) <= lenght:
                 if (int(page) == 1):
@@ -127,7 +199,6 @@ def handler_expl(sh, httpCode):
                     i_end = i_start + int(count) + 1
                     if i_end > lenght:
                         i_end = lenght
-                    tx_list.reverse()
                     new_tx_list = []
                     if i_start == i_end:
                         new_tx_list.append(tx_list[i_start])
@@ -139,7 +210,6 @@ def handler_expl(sh, httpCode):
                               "number are incorrectly set, an error occurred, the offset is greater than the number" \
                               " of transactions. \"}}"
             else:
-                print("VTR2")
                 ret_str = "{\"error\":{\"code\":17, \"msg\":\"There was an error related to the fact that it is " \
                           "required to display more transactions than there are in the chain or than remain in the " \
                           "chain after the offset.\"}}"
@@ -219,7 +289,7 @@ def process_dagListInfo(net, chain):
 def dagInfo(params, response):
     response.Result = json.dumps(process_dagInfo(params[0], params[1], params[2]))
 
-def process_dagInfo(net, chain, hash):
+def process_dagInfo(net, chain_name, hash):
     chain_net = API_CellFrame.ChainNet.byName(net)
     chain = chain_net.getChainByName(chain_name)
     event_hash = API_CellFrame.ChainHashFast.strToHashFast(hash)
@@ -354,7 +424,8 @@ def process_txListInfo(net):
                             if append:
                                 transactions.append(obj_tx)
                     atom_ptr_and_size = chain.atomIterGetNext(atom_iter)
-    res = {'transactions': transactions}
+    txs = sort(transactions, 'dateTime')
+    res = {'transactions': txs}
     return res
 
 def txInfo(params, response):
