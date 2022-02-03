@@ -18,18 +18,24 @@ def filter(string, ch):
     str = string.replace(ch, "")
     return str
 
+def MakeTwoDigits(num):
+    if num < 10:
+        return "0"+str(num)
+    else:
+        return str(num)
+
 def p_dateTimeToDict(DateTime):
     if type(DateTime) is datetime.datetime:
-        obj_date = {'dayWeek': DateTime.weekday(), 'day': DateTime.day,
-                    'month': DateTime.month, 'year': DateTime.year,
-                    'time': str(DateTime.hour)+":"+str(DateTime.minute)+":"+str(DateTime.second)}
+        obj_date = {'dayWeek': DateTime.weekday(), 'day': MakeTwoDigits(DateTime.day),
+                    'month': MakeTwoDigits(DateTime.month), 'year': MakeTwoDigits(DateTime.year),
+                    'time': MakeTwoDigits(DateTime.hour)+":"+MakeTwoDigits(DateTime.minute)+":"+MakeTwoDigits(DateTime.second)}
     else:
         pre_parse = DateTime.split(" ")
         if len(pre_parse) == 5:
             k = 0
         else:
             k = 1
-        obj_date = {'dayWeek': str(pre_parse[0]), 'day': str(pre_parse[2 + k]),
+        obj_date = {'dayWeek': str(pre_parse[0]), 'day': MakeTwoDigits(int(pre_parse[2 + k])),
                       'month': str(pre_parse[1]), 'year': str(pre_parse[4 + k]),
                       'time': str(pre_parse[3 + k])}
     return obj_date
@@ -284,6 +290,7 @@ def process_dagListInfo(net, chain):
         event_hash = filter(event_hash, '\\t')
         event_date = p_dateTimeToDict(pre_parse[i].split("=")[1])
         events.append({"hash":event_hash, "date": event_date});
+    events = sort(events, 'date')
     res_obj = {'net': pre_parse_header[0], 'chain': pre_parse_header[1], 'events': events}
     return res_obj
 
