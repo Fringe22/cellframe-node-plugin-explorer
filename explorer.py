@@ -34,6 +34,10 @@ def p_dateTimeToDict(DateTime):
                       'time': str(pre_parse[3 + k])}
     return obj_date
 
+def sort(data, name_object_dateTime):
+    res = sorted(data, key=lambda x: (x[name_object_dateTime]['year'], x[name_object_dateTime]['month'], x[name_object_dateTime]['day'], x[name_object_dateTime]['time']), reverse=False)
+    return res
+
 def is_valid_args(args, isChain = False, isHash = False, isAddr = False):
     err = None
     valid = True
@@ -254,6 +258,7 @@ def process_txListInfo(net):
                             if append:
                                 transactions.append(obj_tx)
                     atom_ptr_and_size = chain.atomIterGetNext(atom_iter)
+    transactions = sort(transactions, 'dateTime')
     res = {'transactions': transactions}
     return res
 
