@@ -3,8 +3,6 @@ import subprocess
 import json
 import datetime
 
-from PIL.ImageChops import offset
-
 chains_for_net = [
     {
         'net': 'kelvin-testnet',
@@ -129,10 +127,10 @@ def handler_expl(sh, httpCode):
             else:
                 events = sort(events, 'date')
                 if int(count) <= lenght:
-                    if (int(page) == 1):
+                    if (int(page) <= 1):
                         offset = 0
                     else:
-                        offset = int(count) * int(page)
+                        offset = int(count) * (int(page) - 1)
                     if offset < lenght:
                         i_start = offset
                         i_end = i_start + int(count) + 1
@@ -148,6 +146,9 @@ def handler_expl(sh, httpCode):
                             'chain': chain,
                             'events': new_event_list
                         })
+                        sh.replyAdd(ret_str.encode('utf-8'))
+                        httpCode.set(200)
+                        return
                     else:
                         ret_str = "{\"error\":{\"code\":19, \"msg\":\"The number of displayed events and the page " \
                                   "number are incorrectly set, an error occurred, the offset is greater than the number" \
@@ -190,10 +191,10 @@ def handler_expl(sh, httpCode):
             tx_list = sort(tx_list, 'dateTime')
             lenght = len(tx_list)
             if int(count) <= lenght:
-                if (int(page) == 1):
+                if (int(page) <= 1):
                     offset = 0
                 else:
-                    offset = int(count) * int(page)
+                    offset = int(count) * (int(page) - 1)
                 if offset < lenght:
                     i_start = offset
                     i_end = i_start + int(count) + 1
@@ -514,7 +515,7 @@ def process_walletInfo(addr):
 def init():
     sc = API_CellFrame.ServerCore()
     API_CellFrame.AppContext.getServer(sc)
-    API_CellFrame.HttpSimple.addProc(sc, "/expl", 56000, handler_expl)
+    API_CellFrame.HttpSimple.addProc(sc, "/expl", 96000, handler_expl)
     #API_CellFrame.JSONRPCRequest.registrationHandler("dagListInfo", dagListInfo)
     #API_CellFrame.JSONRPCRequest.registrationHandler("dagInfo", dagInfo)
     #API_CellFrame.JSONRPCRequest.registrationHandler("txInfo", txInfo)
