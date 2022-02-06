@@ -189,12 +189,17 @@ def handler_expl(sh, httpCode):
     elif method == "txListLimited":
         count = args.get('count', None)
         page = args.get('page', 1)
+        reverse = args.get('reverse', None)
         if count == None:
             ret_str = "{\"error\":{\"code\":15, \"msg\":\"A request to increase the limited number of transactions must " \
                       "take into account the number of parameters that sets the number of transactions displayed.\"}}"
         else:
             tx_list = process_txListInfo(net)['transactions']
             tx_list = sort(tx_list, 'dateTime')
+            if reverse == None:
+                tx_list = tx_list
+            else:
+                tx_list = list(reversed(tx_list))
             lenght = len(tx_list)
             if int(count) <= lenght:
                 if (int(page) <= 1):
