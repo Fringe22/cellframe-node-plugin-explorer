@@ -38,6 +38,38 @@ def p_dateTimeToDict(DateTime):
         obj_date = {'dayWeek': str(pre_parse[0]), 'day': MakeTwoDigits(int(pre_parse[2 + k])),
                       'month': str(pre_parse[1]), 'year': str(pre_parse[4 + k]),
                       'time': str(pre_parse[3 + k])}
+        if obj_date['month'] == 'Jan':
+            obj_date['month'] = '01'
+        elif obj_date['month'] == 'Feb':
+            obj_date['month'] = '02'
+        elif obj_date['month'] == 'Mar':
+            obj_date['month'] = '03'
+        elif obj_date['month'] == 'Apr':
+            obj_date['month'] = '04'
+        elif obj_date['month'] == 'May':
+            obj_date['month'] = '05'
+        elif obj_date['month'] == 'June':
+            obj_date['month'] = '06'
+        elif obj_date['month'] == 'Jun':
+            obj_date['month'] = '06'
+        elif obj_date['month'] == 'July':
+            obj_date['month'] = '07'
+        elif obj_date['month'] == 'Jul':
+            obj_date['month'] = '07'
+        elif obj_date['month'] == 'Aug':
+            obj_date['month'] = '08'
+        elif obj_date['month'] == 'Sept':
+            obj_date['month'] = '09'
+        elif obj_date['month'] == 'Sep':
+            obj_date['month'] = '09'
+        elif obj_date['month'] == 'Oct':
+            obj_date['month'] = '10'
+        elif obj_date['month'] == 'Nov':
+            obj_date['month'] = '11'
+        elif obj_date['month'] == 'Dec':
+            obj_date['month'] = '12'
+        else:
+            obj_date['month'] = obj_date['month']
     return obj_date
 
 def sort(data, name_object_dateTime):
@@ -127,6 +159,7 @@ def handler_expl(sh, httpCode):
             lenght = len(events)
             count = args.get('count', None)
             page = args.get('page', 1)
+
             if count == None:
                 ret_str = "{\"error\":{\"code\":18, \"msg\":\"A request to increase the limited number of events must " \
                           "take into account the number of parameters that sets the number of events displayed.\"}}"
@@ -534,3 +567,4 @@ def init():
     #API_CellFrame.JSONRPCRequest.registrationHandler("txListInfo", txListInfo)
     #API_CellFrame.JSONRPCRequest.registrationHandler("walletInfo", walletInfo)
     return 0
+
