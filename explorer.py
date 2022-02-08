@@ -159,7 +159,11 @@ def handler_expl(sh, httpCode):
             lenght = len(events)
             count = args.get('count', None)
             page = args.get('page', 1)
-
+            reverse = args.get('reverse', None)
+            if reverse == None:
+                res_json = res_json
+            else:
+                res_json = list(reversed(res_json))
             if count == None:
                 ret_str = "{\"error\":{\"code\":18, \"msg\":\"A request to increase the limited number of events must " \
                           "take into account the number of parameters that sets the number of events displayed.\"}}"
