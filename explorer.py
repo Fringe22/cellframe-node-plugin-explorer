@@ -445,6 +445,9 @@ def process_txListInfo(net):
                     for datum in datums:
                         if datum.isDatumTX():
                             datum_tx = datum.getDatumTX()
+                            ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
+                            if ticker is None:
+                                continue
                             items = datum_tx.getItems()
                             obj_token = None
                             obj_out = []
