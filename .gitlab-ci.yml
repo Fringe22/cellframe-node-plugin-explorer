@@ -5,4 +5,4 @@ plugin_explorer_update:
   - cd /home/gitlab-runner/ansible/sites_deploy
   - ansible-playbook plugin_explorer_update.yml
   tags:
-    - plugin-explorer
+    - plugin-explorer 
