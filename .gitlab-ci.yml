@@ -2,7 +2,7 @@ plugin_explorer_update:
   rules:
     - if: $CI_COMMIT_REF_NAME == "master" 
   script:
-  - cd /home/gitlab-runner/ansible/sites_deploy
+  - cd /home/gitlab-runner/playbook/sites_deploy
   - ansible-playbook plugin_explorer_update.yml
   tags:
-    - plugin-explorer 
+    - plugin-explorer
