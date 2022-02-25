@@ -327,9 +327,9 @@ def process_dagListInfo(net, chain):
     subprocess.run(str_cmd, shell=True, stdout=subprocess.PIPE)
     cli = subprocess.run(str_cmd, shell=True, stdout=subprocess.PIPE)
     pre_parse = str(cli.stdout).split('\\n')
-    pre_parse_header = pre_parse[0].split(":")[0].split(".")
+    pre_parse_header = pre_parse[len(pre_parse) - 4].split(":")[0].split(".")
     events = []
-    for i in range(1, len(pre_parse) - 3):
+    for i in range(0, len(pre_parse) - 4):
         event_hash = pre_parse[i].split(":")[0]
         event_hash = filter(event_hash, '\\t')
         event_date = p_dateTimeToDict(pre_parse[i].split("=")[1])
