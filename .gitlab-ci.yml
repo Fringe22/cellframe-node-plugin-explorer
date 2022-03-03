@@ -4,5 +4,7 @@ plugin_explorer_update:
   script:
   - cd /home/gitlab-runner/playbooks/sites_deploy/
   - ansible-playbook plugin_explorer_update.yml
+  variables:
+    host_deploy: explorer-subzero
   tags:
     - plugin-explorer
