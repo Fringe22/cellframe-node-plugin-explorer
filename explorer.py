@@ -217,12 +217,24 @@ def handler_expl(sh, httpCode):
             hash = args.get('hash', None)
             ret_str = json.dumps(process_dagInfo(net, chain, hash))
     elif method == "txList":
-        ret_str = json.dumps(process_txListInfo(net))
+        count_tx = 0
+        for net_name in chains_for_net:
+            if net_name['net'] == net:
+                for chain_name in net_name['chains']:
+                    chain = chain_net.getChainByName(chain_name)
+                    count_tx += chain.countTx()
+        ret_str = json.dumps(process_txListInfo(net, count_tx))
     elif method == "txListCount":
-        tx_list = process_txListInfo(net)['transactions']
+        chain_net = API_CellFrame.ChainNet.byName(net)
+        count_tx = 0
+        for net_name in chains_for_net:
+            if net_name['net'] == net:
+                for chain_name in net_name['chains']:
+                    chain = chain_net.getChainByName(chain_name)
+                    count_tx += chain.countTx()
         ret_obj = {
             'net': net,
-            'countTx': str(len(tx_list))
+            'countTx': str(count_tx)
         }
         ret_str = json.dumps(ret_obj)
     elif method == "txListLimited":
@@ -233,37 +245,13 @@ def handler_expl(sh, httpCode):
             ret_str = "{\"error\":{\"code\":15, \"msg\":\"A request to increase the limited number of transactions must " \
                       "take into account the number of parameters that sets the number of transactions displayed.\"}}"
         else:
-            tx_list = process_txListInfo(net)['transactions']
-            tx_list = sort(tx_list, 'dateTime')
+            #TEST API
+            tx_list = process_txListInfo(net, int(count), int(page))['transactions']
             if reverse == None:
                 tx_list = tx_list
             else:
                 tx_list = list(reversed(tx_list))
-            lenght = len(tx_list)
-            if int(count) <= lenght:
-                if (int(page) <= 1):
-                    offset = 0
-                else:
-                    offset = int(count) * (int(page) - 1)
-                if offset < lenght:
-                    i_start = offset
-                    i_end = i_start + int(count) + 1
-                    if i_end > lenght:
-                        i_end = lenght
-                    new_tx_list = []
-                    if i_start == i_end:
-                        new_tx_list.append(tx_list[i_start])
-                    for i in range(i_start, i_end):
-                        new_tx_list.append(tx_list[i])
-                    ret_str = json.dumps({'transactions': new_tx_list})
-                else:
-                    ret_str = "{\"error\":{\"code\":16, \"msg\":\"The number of displayed transactions and the page " \
-                              "number are incorrectly set, an error occurred, the offset is greater than the number" \
-                              " of transactions. \"}}"
-            else:
-                ret_str = "{\"error\":{\"code\":17, \"msg\":\"There was an error related to the fact that it is " \
-                          "required to display more transactions than there are in the chain or than remain in the " \
-                          "chain after the offset.\"}}"
+            ret_str = json.dumps({'transactions': tx_list})
     elif method == "tx":
         val = is_valid_args(args, False, True)
         if val[0] is False:
@@ -423,7 +411,7 @@ def process_dagInfo(net, chain_name, hash):
 def txListInfo(params, response):
     response.Result = json.dumps(process_txListInfo(params[0]))
 
-def process_txListInfo(net):
+def process_txListInfo(net, count, page = 1):
     chain_net = API_CellFrame.ChainNet.byName(net)
     ledger = chain_net.getLedger()
     transactions = []
@@ -431,54 +419,41 @@ def process_txListInfo(net):
         if net_name['net'] == net:
             for chain_name in net_name['chains']:
                 chain =  chain_net.getChainByName(chain_name)
-                atom_iter = chain.createAtomItem()
-                atom_ptr_and_size = chain.atomIterGetFirst(atom_iter)
-                if atom_ptr_and_size == None:
-                    return {
-                        "error":{
-                            "code":7,
-                            "msg":"It looks like the "+net+" network is not synchronized new, because the atoms are missing."
-                        }
-                    }
-                while atom_ptr_and_size[0] != None and atom_ptr_and_size[1] > 0:
-                    datums = chain.atomGetDatums(atom_ptr_and_size[0], atom_ptr_and_size[1])
-                    for datum in datums:
-                        if datum.isDatumTX():
-                            datum_tx = datum.getDatumTX()
+                datums_tx = chain.getTransactions(count, page)
+                for datum_tx in datums_tx:
+                    ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
+                    if ticker is None:
+                        continue
+                    items = datum_tx.getItems()
+                    obj_token = None
+                    obj_out = []
+                    for item in items:
+                        if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
+                            obj_out.append({'addr':str(item.addr), 'value':item.value})
+                        if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                            obj_token = {'ticker': item.ticker,
+                                         'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
+                                         'emissionChainId': str(item.tokenEmissionChainId)
+                                        }
+                        if obj_token == None:
                             ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
-                            if ticker is None:
-                                continue
-                            items = datum_tx.getItems()
-                            obj_token = None
-                            obj_out = []
-                            for item in items:
-                                if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-                                    obj_out.append({'addr':str(item.addr), 'value':item.value})
-                                if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-                                    obj_token = {'ticker': item.ticker,
-                                                 'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
-                                                 'emissionChainId': str(item.tokenEmissionChainId)
-                                                 }
-                            if obj_token == None:
-                                ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
-                                if ticker != None:
-                                    obj_token = {
-                                        'ticker': ticker
-                                    }
-                            obj_tx = {
-                                'hash': filter(str(datum_tx.hash), '\u0000'),
-                                'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
-                                # 'out': obj_out,
-                                'token': obj_token
-                            }
-                            append = True
-                            for tx in transactions:
-                                if tx == obj_tx:
-                                    append = False
-                                    break
-                            if append:
-                                transactions.append(obj_tx)
-                    atom_ptr_and_size = chain.atomIterGetNext(atom_iter)
+                            if ticker != None:
+                                obj_token = {
+                                    'ticker': ticker
+                                }
+                        obj_tx = {
+                            'hash': filter(str(datum_tx.hash), '\u0000'),
+                            'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
+                            'out': obj_out,
+                            'token': obj_token
+                        }
+                        append = True
+                        for tx in transactions:
+                            if tx == obj_tx:
+                                append = False
+                                break
+                        if append:
+                            transactions.append(obj_tx)
     txs = sort(transactions, 'dateTime')
     res = {'transactions': txs}
     return res
