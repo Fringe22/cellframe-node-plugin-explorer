@@ -420,6 +420,8 @@ def process_txListInfo(net, count, page = 1):
             for chain_name in net_name['chains']:
                 chain =  chain_net.getChainByName(chain_name)
                 datums_tx = chain.getTransactions(count, page)
+                if datums_tx is None:
+                    continue
                 for datum_tx in datums_tx:
                     ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
                     if ticker is None:
