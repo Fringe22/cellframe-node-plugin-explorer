@@ -429,6 +429,7 @@ def process_txListInfo(net, count, page = 1):
                     items = datum_tx.getItems()
                     obj_token = None
                     obj_out = []
+                    append = True
                     for item in items:
                         if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
                             obj_out.append({'addr':str(item.addr), 'value':item.value})
@@ -443,13 +444,14 @@ def process_txListInfo(net, count, page = 1):
                                 obj_token = {
                                     'ticker': ticker
                                 }
+                            else:
+                                append = False
                         obj_tx = {
                             'hash': filter(str(datum_tx.hash), '\u0000'),
                             'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
                             'out': obj_out,
                             'token': obj_token
                         }
-                        append = True
                         for tx in transactions:
                             if tx == obj_tx:
                                 append = False
