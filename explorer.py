@@ -178,7 +178,7 @@ def handler_expl(sh, httpCode):
                         offset = int(count) * (int(page) - 1)
                     if offset < lenght:
                         i_start = offset
-                        i_end = i_start + int(count) + 1
+                        i_end = i_start + int(count)
                         if i_end > lenght:
                             i_end = lenght
                         new_event_list = []
