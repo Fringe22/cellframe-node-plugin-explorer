@@ -2,6 +2,7 @@ import API_CellFrame
 import subprocess
 import json
 import datetime
+import numpy as np
 
 chains_for_net = [
     {
@@ -459,12 +460,8 @@ def process_txListInfo(net, count, page = 1):
                         if append:
                             transactions.append(obj_tx)
                 len_tx = len(transactions)
-                if len_tx == count:
-                    break
-                else:
-                    count -= len(transactions)
-                    page = 1
     txs = sort(transactions, 'dateTime')
+    txs, txs2 = np.array_split(txs, 2)
     res = {'transactions': txs}
     return res
 
