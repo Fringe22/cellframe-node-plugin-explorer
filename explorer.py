@@ -2,6 +2,7 @@ import API_CellFrame
 import subprocess
 import json
 import datetime
+from math import ceil
 
 chains_for_net = [
     {
@@ -13,6 +14,9 @@ chains_for_net = [
         'chains': ['support', 'zerochain']
     }
 ]
+def parting(xs, parts):
+    part_len = ceil(len(xs)/parts)
+    return [xs[part_len*k:part_len*(k+1)] for k in range(parts)]
 
 def filter(string, ch):
     str = string.replace(ch, "")
@@ -458,13 +462,10 @@ def process_txListInfo(net, count, page = 1):
                                 break
                         if append:
                             transactions.append(obj_tx)
-                len_tx = len(transactions)
-                if len_tx == count:
-                    break
-                else:
-                    count -= len(transactions)
-                    page = 1
+                
+
     txs = sort(transactions, 'dateTime')
+    txs = parting(txs, 2)[0]
     res = {'transactions': txs}
     return res
 
