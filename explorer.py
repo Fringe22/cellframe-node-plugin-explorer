@@ -460,9 +460,9 @@ def process_txInfo(net, hash):
     if chain_net is None:
         return ({"code":30, "error": "Can't search network with name: " + net}, False)
     ledger = chain_net.getLedger()
-    datum_hash = API_CellFrame.ChainHashFast.strToHashFast(hash)
-    # datum_tx = ledger.txFindByHash(datum_hash[1])
-    datum_tx = chain_net.getTxByHash(datum_hash[1])
+    datum_hash = API_CellFrame.ChainHashFast.fromString(hash)
+    #datum_tx = ledger.txFindByHash(datum_hash)
+    datum_tx = chain_net.getTxByHash(datum_hash)
     if datum_tx is None:
         return ({"code":20, "error": "Can't items for transaction with hash: "+hash}, False)
     items = datum_tx.getItems()
