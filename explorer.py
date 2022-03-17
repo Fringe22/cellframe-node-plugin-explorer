@@ -1,4 +1,3 @@
-from django.http import HttpResponse
 import API_CellFrame
 import subprocess
 import json
