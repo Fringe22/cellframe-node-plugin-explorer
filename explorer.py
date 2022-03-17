@@ -2,7 +2,6 @@ import API_CellFrame
 import subprocess
 import json
 import datetime
-from math import ceil
 
 chains_for_net = [
     {
@@ -230,12 +229,13 @@ def handler_expl(sh, httpCode):
         ret_str = json.dumps(process_txListInfo(net, count_tx))
     elif method == "txListCount":
         chain_net = API_CellFrame.ChainNet.byName(net)
-        count_tx = 0
-        for net_name in chains_for_net:
-            if net_name['net'] == net:
-                for chain_name in net_name['chains']:
-                    chain = chain_net.getChainByName(chain_name)
-                    count_tx += chain.countTx()
+        ledger = chain_net.getLedger()
+        count_tx = ledger.countFromTo()
+        #for net_name in chains_for_net:
+        #    if net_name['net'] == net:
+        #        for chain_name in net_name['chains']:
+        #            chain = chain_net.getChainByName(chain_name)
+        #            count_tx += chain.countTx()
         ret_obj = {
             'net': net,
             'countTx': str(count_tx)
@@ -250,7 +250,7 @@ def handler_expl(sh, httpCode):
                       "take into account the number of parameters that sets the number of transactions displayed.\"}}"
         else:
             #TEST API
-            tx_list = process_txListInfo(net, int(count), int(page))['transactions']
+            tx_list = process_txListInfo(net, int(count), int(page))
             if reverse == None:
                 tx_list = tx_list
             else:
@@ -419,57 +419,32 @@ def process_txListInfo(net, count, page = 1):
     chain_net = API_CellFrame.ChainNet.byName(net)
     ledger = chain_net.getLedger()
     transactions = []
-    for net_name in chains_for_net:
-        if net_name['net'] == net:
-            for chain_name in net_name['chains']:
-                chain =  chain_net.getChainByName(chain_name)
-                datums_tx = chain.getTransactions(count, page)
-                if datums_tx is None:
-                    try:
-                        datums_tx = ledger.txFindByHash(datum_hash)
-                    except:
-                        return {"error": {"code": 14, "msg": "Datum in the network and chain by hash was not found."}}
-                    
-                for datum_tx in datums_tx:
-                    ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
-                    if ticker is None:
-                        continue
-                    items = datum_tx.getItems()
-                    obj_token = None
-                    obj_out = []
-                    append = True
-                    for item in items:
-                        if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-                            obj_out.append({'addr':str(item.addr), 'value':item.value})
-                        if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-                            obj_token = {'ticker': item.ticker,
-                                         'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
-                                         'emissionChainId': str(item.tokenEmissionChainId)
-                                        }
-                        if obj_token == None:
-                            ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
-                            if ticker != None:
-                                obj_token = {
-                                    'ticker': ticker
-                                }
-                            else:
-                                append = False
-                        obj_tx = {
-                            'hash': filter(str(datum_tx.hash), '\u0000'),
-                            'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
-                            'out': obj_out,
-                            'token': obj_token
-                        }
-                        for tx in transactions:
-                            if tx == obj_tx:
-                                append = False
-                                break
-                        if append:
-                            transactions.append(obj_tx)
-                
-
+    datums_tx = ledger.getTransactions(count, page)
+    for datum_tx in datums_tx:
+        items = datum_tx.getItems()
+        obj_token = None
+        obj_out = []
+        for item in items:
+            if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
+                obj_out.append({'addr':str(item.addr), 'value':item.value})
+            if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                obj_token = {'ticker': item.ticker,
+                             'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
+                             'emissionChainId': str(item.tokenEmissionChainId)
+                }
+            if obj_token == None:
+                ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
+                obj_token = {
+                                 'ticker': ticker
+                            }
+            obj_tx = {
+                         'hash': filter(str(datum_tx.hash), '\u0000'),
+                         'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
+                         'out': obj_out,
+                         'token': obj_token
+                     }
+        transactions.append(obj_tx) 
     txs = sort(transactions, 'dateTime')
-    txs = parting(txs, 2)[0]
     res = {'transactions': txs}
     return res
 
@@ -485,9 +460,9 @@ def process_txInfo(net, hash):
     if chain_net is None:
         return ({"code":30, "error": "Can't search network with name: " + net}, False)
     ledger = chain_net.getLedger()
-    datum_hash = API_CellFrame.ChainHashFast.strToHashFast(hash)
-    # datum_tx = ledger.txFindByHash(datum_hash[1])
-    datum_tx = chain_net.getTxByHash(datum_hash[1])
+    datum_hash = API_CellFrame.ChainHashFast.fromString(hash)
+    #datum_tx = ledger.txFindByHash(datum_hash)
+    datum_tx = chain_net.getTxByHash(datum_hash)
     if datum_tx is None:
         return ({"code":20, "error": "Can't items for transaction with hash: "+hash}, False)
     items = datum_tx.getItems()
