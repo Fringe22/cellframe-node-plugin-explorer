@@ -422,28 +422,40 @@ def process_txListInfo(net, count, page = 1):
     datums_tx = ledger.getTransactions(count, page)
     for datum_tx in datums_tx:
         items = datum_tx.getItems()
-        obj_token = None
-        obj_out = []
-        for item in items:
-            if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-                obj_out.append({'addr':str(item.addr), 'value':item.value})
-            if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-                obj_token = {'ticker': item.ticker,
-                             'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
-                             'emissionChainId': str(item.tokenEmissionChainId)
-                }
-            if obj_token == None:
-                ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
-                obj_token = {
-                                 'ticker': ticker
-                            }
+        if items is not None:
+            obj_token = None
+            obj_out = []
+            for item in items:
+                if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
+                    obj_out.append({'addr':str(item.addr), 'value':item.value})
+                if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                    obj_token = {'ticker': item.ticker,
+                                 'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
+                                 'emissionChainId': str(item.tokenEmissionChainId)
+                    }
+                if obj_token == None:
+                    ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
+                    obj_token = {
+                                     'ticker': ticker
+                                }
             obj_tx = {
-                         'hash': filter(str(datum_tx.hash), '\u0000'),
+                         'hash': str(datum_tx.hash),
                          'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
                          'out': obj_out,
                          'token': obj_token
                      }
-        transactions.append(obj_tx) 
+            transactions.append(obj_tx)
+        else:
+            ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
+            obj_token = {
+                             'ticker': ticker
+                        }
+            obj_tx = {
+                         'hash': str(datum_tx.hash),
+                         'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
+                         'token': obj_token
+                     }
+            transactions.append(obj_tx)
     txs = sort(transactions, 'dateTime')
     res = {'transactions': txs}
     return res
