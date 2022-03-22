@@ -420,13 +420,11 @@ def process_txListInfo(net, count, page = 1):
     ledger = chain_net.getLedger()
     transactions = []
     datums_tx = ledger.getTransactions(count, page)
-    print("len datums_tx: "+str(len(datums_tx)))
-    i = 0
     for datum_tx in datums_tx:
         items = datum_tx.getItems()
+        obj_token = None
+        obj_out = []
         if items is not None:
-            obj_token = None
-            obj_out = []
             for item in items:
                 if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
                     obj_out.append({'addr':str(item.addr), 'value':item.value})
@@ -435,29 +433,29 @@ def process_txListInfo(net, count, page = 1):
                                  'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
                                  'emissionChainId': str(item.tokenEmissionChainId)
                     }
-                if obj_token == None:
-                    ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
-                    obj_token = {
-                                     'ticker': ticker
-                                }
-            obj_tx = {
-                         'hash': str(datum_tx.hash),
-                         'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
-                         'out': obj_out,
-                         'token': obj_token
-                     }
-            transactions.append(obj_tx)
-        else:
+        if obj_token == None:
+            tx = chain_net.getTxByHash(datum_tx.hash)
+            if tx is not None:
+                tx_items = tx.getItems()
+                if tx_items is not None:
+                    for item in tx_items:
+                        if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                            obj_token = {'ticker': item.ticker,
+                                         'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
+                                         'emissionChainId': str(item.tokenEmissionChainId)
+                            }
+        if obj_token == None: 
             ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
             obj_token = {
                              'ticker': ticker
                         }
-            obj_tx = {
-                         'hash': str(datum_tx.hash),
-                         'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
-                         'token': obj_token
-                     }
-            transactions.append(obj_tx)
+        obj_tx = {
+                     'hash': str(datum_tx.hash),
+                     'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
+                     'out': obj_out,
+                     'token': obj_token
+                 }
+        transactions.append(obj_tx)
     txs = sort(transactions, 'dateTime')
     res = {'transactions': txs}
     return res
@@ -475,9 +473,9 @@ def process_txInfo(net, hash):
         return ({"code":30, "error": "Can't search network with name: " + net}, False)
     ledger = chain_net.getLedger()
     datum_hash = API_CellFrame.ChainHashFast.fromString(hash)
-    datum_tx = ledger.txFindByHash(datum_hash)
+    datum_tx =  chain_net.getTxByHash(datum_hash)
     if datum_tx is None:
-        datum_tx = chain_net.getTxByHash(datum_hash)
+        datum_tx = ledger.txFindByHash(datum_hash)
         if datum_tx is None:
             return ({"code":20, "error": "Can't items for transaction with hash: "+hash}, False)
     items = datum_tx.getItems()
