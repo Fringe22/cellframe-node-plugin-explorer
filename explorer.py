@@ -336,10 +336,10 @@ def dagInfo(params, response):
 def process_dagInfo(net, chain_name, hash):
     chain_net = API_CellFrame.ChainNet.byName(net)
     chain = chain_net.getChainByName(chain_name)
-    event_hash = API_CellFrame.ChainHashFast.strToHashFast(hash)
-    print(event_hash[1])
+    event_hash = API_CellFrame.ChainHashFast.fromString(hash)
+    print(str(event_hash))
     dag = chain.getDag()
-    event = dag.findByHash(event_hash[1])
+    event = dag.findByHash(event_hash)
     if event == None:
         return {
             "error": {
@@ -420,30 +420,44 @@ def process_txListInfo(net, count, page = 1):
     ledger = chain_net.getLedger()
     transactions = []
     datums_tx = ledger.getTransactions(count, page)
+    print("len datums_tx: "+str(len(datums_tx)))
+    i = 0
     for datum_tx in datums_tx:
         items = datum_tx.getItems()
-        obj_token = None
-        obj_out = []
-        for item in items:
-            if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-                obj_out.append({'addr':str(item.addr), 'value':item.value})
-            if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-                obj_token = {'ticker': item.ticker,
-                             'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
-                             'emissionChainId': str(item.tokenEmissionChainId)
-                }
-            if obj_token == None:
-                ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
-                obj_token = {
-                                 'ticker': ticker
-                            }
+        if items is not None:
+            obj_token = None
+            obj_out = []
+            for item in items:
+                if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
+                    obj_out.append({'addr':str(item.addr), 'value':item.value})
+                if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                    obj_token = {'ticker': item.ticker,
+                                 'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
+                                 'emissionChainId': str(item.tokenEmissionChainId)
+                    }
+                if obj_token == None:
+                    ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
+                    obj_token = {
+                                     'ticker': ticker
+                                }
             obj_tx = {
-                         'hash': filter(str(datum_tx.hash), '\u0000'),
+                         'hash': str(datum_tx.hash),
                          'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
                          'out': obj_out,
                          'token': obj_token
                      }
-        transactions.append(obj_tx) 
+            transactions.append(obj_tx)
+        else:
+            ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
+            obj_token = {
+                             'ticker': ticker
+                        }
+            obj_tx = {
+                         'hash': str(datum_tx.hash),
+                         'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
+                         'token': obj_token
+                     }
+            transactions.append(obj_tx)
     txs = sort(transactions, 'dateTime')
     res = {'transactions': txs}
     return res
