@@ -336,10 +336,10 @@ def dagInfo(params, response):
 def process_dagInfo(net, chain_name, hash):
     chain_net = API_CellFrame.ChainNet.byName(net)
     chain = chain_net.getChainByName(chain_name)
-    event_hash = API_CellFrame.ChainHashFast.strToHashFast(hash)
-    print(event_hash[1])
+    event_hash = API_CellFrame.ChainHashFast.fromString(hash)
+    print(str(event_hash))
     dag = chain.getDag()
-    event = dag.findByHash(event_hash[1])
+    event = dag.findByHash(event_hash)
     if event == None:
         return {
             "error": {
@@ -420,6 +420,8 @@ def process_txListInfo(net, count, page = 1):
     ledger = chain_net.getLedger()
     transactions = []
     datums_tx = ledger.getTransactions(count, page)
+    print("len datums_tx: "+str(len(datums_tx)))
+    i = 0
     for datum_tx in datums_tx:
         items = datum_tx.getItems()
         if items is not None:
