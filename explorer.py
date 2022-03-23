@@ -250,11 +250,8 @@ def handler_expl(sh, httpCode):
                       "take into account the number of parameters that sets the number of transactions displayed.\"}}"
         else:
             #TEST API
-            tx_list = process_txListInfo(net, int(count), int(page))
-            if reverse == None:
-                tx_list = tx_list
-            else:
-                tx_list = list(reversed(tx_list))
+            tx_list = process_txListInfo(net, int(count), reverse, int(page), )
+
             ret_str = json.dumps({'transactions': tx_list})
     elif method == "tx":
         val = is_valid_args(args, False, True)
@@ -415,11 +412,22 @@ def process_dagInfo(net, chain_name, hash):
 def txListInfo(params, response):
     response.Result = json.dumps(process_txListInfo(params[0]))
 
-def process_txListInfo(net, count, page = 1):
+def process_txListInfo(net, count, reverse, page = 1, ):
     chain_net = API_CellFrame.ChainNet.byName(net)
     ledger = chain_net.getLedger()
+
     transactions = []
-    datums_tx = ledger.getTransactions(count, page)
+    print(reverse)
+    if reverse == None:
+        datums_tx = ledger.getTransactions(count, page)
+    else:
+        count_tx = ledger.countFromTo()
+        page = count_tx // 100 + 2 - page
+        datums_tx = ledger.getTransactions(count, page)
+        page = page -1
+        count =  count - len(datums_tx) +1
+        datums_tx2 = ledger.getTransactions(count, page)
+        datums_tx.extend(datums_tx2) 
     for datum_tx in datums_tx:
         items = datum_tx.getItems()
         obj_token = None
