@@ -425,9 +425,12 @@ def process_txListInfo(net, count, reverse, page = 1, ):
         page = count_tx // 100 + 2 - page
         datums_tx = ledger.getTransactions(count, page)
         page = page -1
-        count =  count - len(datums_tx) 
-        datums_tx2 = ledger.getTransactions(count, page)
-        datums_tx.extend(datums_tx2) 
+        count =  count - len(datums_tx)
+        if count != 0: 
+            datums_tx2 = ledger.getTransactions(count, page)
+            datums_tx.extend(datums_tx2)
+        else:
+            datums_tx = datums_tx 
     for datum_tx in datums_tx:
         items = datum_tx.getItems()
         obj_token = None
@@ -465,7 +468,10 @@ def process_txListInfo(net, count, reverse, page = 1, ):
                  }
         transactions.append(obj_tx)
     txs = sort(transactions, 'dateTime')
-    print(txs)
+    if reverse == None:
+        txs = txs
+    else:
+        txs = list(reversed(txs))
     res = {'transactions': txs}
     
     return res
