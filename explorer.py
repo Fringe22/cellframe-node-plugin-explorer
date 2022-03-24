@@ -465,7 +465,10 @@ def process_txListInfo(net, count, reverse, page = 1, ):
                  }
         transactions.append(obj_tx)
     txs = sort(transactions, 'dateTime')
-    print(txs)
+    if reverse == None:
+        txs = txs
+    else:
+        txs = list(reversed(txs))
     res = {'transactions': txs}
     
     return res
