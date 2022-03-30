@@ -1,4 +1,8 @@
-import API_CellFrame
+from DAP.Core import AppContext, Math
+from DAP.Crypto import HashFast
+from DAP.Network import ServerCore, HttpSimple
+from CellFrame.Network import Net
+from CellFrame.Chain import ChainAddr
 import subprocess
 import json
 import datetime
@@ -228,7 +232,7 @@ def handler_expl(sh, httpCode):
                     count_tx += chain.countTx()
         ret_str = json.dumps(process_txListInfo(net, count_tx))
     elif method == "txListCount":
-        chain_net = API_CellFrame.ChainNet.byName(net)
+        chain_net = Net.byName(net)
         ledger = chain_net.getLedger()
         count_tx = ledger.countFromTo()
         #for net_name in chains_for_net:
@@ -297,7 +301,7 @@ def getSignsDictInArr(signs, chain_net):
         }
         pkey_hash = sig.pkeyHash
         chid = chain_net.id
-        addr = API_CellFrame.ChainAddr.fill(sig.type, pkey_hash, chid)
+        addr = ChainAddr.fill(sig.type, pkey_hash, chid)
         sig_dict = {
             'type': str(sig.type),
             'pkey': pkey_dict,
@@ -331,10 +335,9 @@ def dagInfo(params, response):
     response.Result = json.dumps(process_dagInfo(params[0], params[1], params[2]))
 
 def process_dagInfo(net, chain_name, hash):
-    chain_net = API_CellFrame.ChainNet.byName(net)
+    chain_net = Net.byName(net)
     chain = chain_net.getChainByName(chain_name)
-    event_hash = API_CellFrame.ChainHashFast.fromString(hash)
-    print(str(event_hash))
+    event_hash = HashFast.fromString(hash)
     dag = chain.getDag()
     event = dag.findByHash(event_hash)
     if event == None:
@@ -413,7 +416,7 @@ def txListInfo(params, response):
     response.Result = json.dumps(process_txListInfo(params[0]))
 
 def process_txListInfo(net, count, reverse, page = 1, ):
-    chain_net = API_CellFrame.ChainNet.byName(net)
+    chain_net = Net.byName(net)
     ledger = chain_net.getLedger()
 
     transactions = []
@@ -424,8 +427,8 @@ def process_txListInfo(net, count, reverse, page = 1, ):
         count_tx = ledger.countFromTo()
         page = count_tx // 100 + 2 - page
         datums_tx = ledger.getTransactions(count, page)
-        page = page -1
-        count =  count - len(datums_tx)
+        page = page - 1
+        count = count - len(datums_tx)
         if count != 0: 
             datums_tx2 = ledger.getTransactions(count, page)
             datums_tx.extend(datums_tx2)
@@ -484,11 +487,11 @@ def txInfo(params, response):
         response.Result = json.dumps(res[0])
 
 def process_txInfo(net, hash):
-    chain_net = API_CellFrame.ChainNet.byName(net)
+    chain_net = Net.byName(net)
     if chain_net is None:
         return ({"code":30, "error": "Can't search network with name: " + net}, False)
     ledger = chain_net.getLedger()
-    datum_hash = API_CellFrame.ChainHashFast.fromString(hash)
+    datum_hash = HashFast.fromString(hash)
     datum_tx =  chain_net.getTxByHash(datum_hash)
     if datum_tx is None:
         datum_tx = ledger.txFindByHash(datum_hash)
@@ -503,7 +506,7 @@ def process_txInfo(net, hash):
         if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
             tx_in.append({'prevHash':filter(str(item.prevHash), '\u0000'), 'prevIdx': item.prevIdx})
         elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-            tx_out.append({'addr': str(item.addr), 'value': API_CellFrame.ChainCommon.balanceToCoins(item.value)})
+            tx_out.append({'addr': str(item.addr), 'value': Math.balanceToCoins(item.value)})
         elif str(type(item)) == "<class 'CellFrame.ChainTxSig'>":
             sign = item.sign
             sig_size = item.sigSize
@@ -547,9 +550,9 @@ def walletInfo(params, response):
     response.Result = json.dumps(process_walletInfo(params[0]))
 
 def process_walletInfo(addr):
-    addr = API_CellFrame.ChainAddr.fromStr(addr)
+    addr = ChainAddr.fromStr(addr)
     net_id = addr.getNetId()
-    chain_net =  API_CellFrame.ChainNet.byId(net_id)
+    chain_net = Net.byId(net_id)
     ledger = chain_net.getLedger()
     tokens =  ledger.addrGetTokenTickerAllFast(addr)
     arr_tokens = []
@@ -561,13 +564,8 @@ def process_walletInfo(addr):
     return res
 
 def init():
-    sc = API_CellFrame.ServerCore()
-    API_CellFrame.AppContext.getServer(sc)
-    API_CellFrame.HttpSimple.addProc(sc, "/expl", 96000, handler_expl)
-    #API_CellFrame.JSONRPCRequest.registrationHandler("dagListInfo", dagListInfo)
-    #API_CellFrame.JSONRPCRequest.registrationHandler("dagInfo", dagInfo)
-    #API_CellFrame.JSONRPCRequest.registrationHandler("txInfo", txInfo)
-    #API_CellFrame.JSONRPCRequest.registrationHandler("txListInfo", txListInfo)
-    #API_CellFrame.JSONRPCRequest.registrationHandler("walletInfo", walletInfo)
+    sc = ServerCore()
+    AppContext.getServer(sc)
+    HttpSimple.addProc(sc, "/expl", 96000, handler_expl)
     return 0
 
