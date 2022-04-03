@@ -235,11 +235,6 @@ def handler_expl(sh, httpCode):
         chain_net = Net.byName(net)
         ledger = chain_net.getLedger()
         count_tx = ledger.countFromTo()
-        #for net_name in chains_for_net:
-        #    if net_name['net'] == net:
-        #        for chain_name in net_name['chains']:
-        #            chain = chain_net.getChainByName(chain_name)
-        #            count_tx += chain.countTx()
         ret_obj = {
             'net': net,
             'countTx': str(count_tx)
@@ -378,7 +373,7 @@ def process_dagInfo(net, chain_name, hash):
                     'type': token_e.typeStr,
                     'ticker': token_e.ticker,
                     'addr': filter(str(token_e.addr),'\u0000'),
-                    'value': token_e.value,
+                    'value': token_e.value.coins,
                     'data': data
                 }
             }
@@ -441,7 +436,7 @@ def process_txListInfo(net, count, reverse, page = 1, ):
         if items is not None:
             for item in items:
                 if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-                    obj_out.append({'addr':str(item.addr), 'value':item.value})
+                    obj_out.append({'addr':str(item.addr), 'value':item.value.coins})
                 if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
                     obj_token = {'ticker': item.ticker,
                                  'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
@@ -506,7 +501,7 @@ def process_txInfo(net, hash):
         if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
             tx_in.append({'prevHash':filter(str(item.prevHash), '\u0000'), 'prevIdx': item.prevIdx})
         elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-            tx_out.append({'addr': str(item.addr), 'value': Math.balanceToCoins(item.value)})
+            tx_out.append({'addr': str(item.addr), 'value': item.value.coins})
         elif str(type(item)) == "<class 'CellFrame.ChainTxSig'>":
             sign = item.sign
             sig_size = item.sigSize
