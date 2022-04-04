@@ -379,7 +379,7 @@ def process_dagInfo(net, chain_name, hash):
             }
         if datum.isDatumToken() == True:
             token_decl = datum.getDatumToken()
-            if token_decl.typeStr == "CF50_DECL":
+            if token_decl.typeStr == "CF20_DECL":
                 inf_datum_data = {
                     'token_decl':{
                         'ticker': token_decl.ticker,
