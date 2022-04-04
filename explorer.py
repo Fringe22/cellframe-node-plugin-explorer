@@ -379,12 +379,25 @@ def process_dagInfo(net, chain_name, hash):
             }
         if datum.isDatumToken() == True:
             token_decl = datum.getDatumToken()
-            inf_datum_data = {
-                'token_decl':{
-                    'ticker': token_decl.ticker,
-                    'type': token_decl.typeStr,
-                    'data': token_decl.data
+            if token_decl.typeStr == "CF50_DECL":
+                inf_datum_data = {
+                    'token_decl':{
+                        'ticker': token_decl.ticker,
+                        'type': token_decl.typeStr,
+                        'data': {
+                            'flags': token_decl.data.flags,
+                            'decimals': token_decl.data.decimals,
+                            'tsd_token_size': token_decl.data.tsd_total_size
+                        }
+                    }
                 }
+            else:
+                inf_datum_data = {
+                    'token_decl':{
+                        'ticker': token_decl.ticker,
+                        'type': token_decl.typeStr,
+                        'data': token_decl.data
+                    }
             }
         datum_dict = {
             'size': datum.getSize(),
