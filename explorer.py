@@ -311,7 +311,7 @@ def dagListInfo(params, response):
     response.Result = json.dumps(process_dagListInfo(params[0], params[1]))
 
 def process_dagListInfo(net, chain):
-    str_cmd = '/opt/cellframe-node/bin/cellframe-node-cli dag -net '+net+' -chain '+chain+' event list -from events'
+    str_cmd = '/opt/cellframe-node/bin/cellframe-node-cli dag event list -net '+net+' -chain '+chain+' -from events'
     subprocess.run(str_cmd, shell=True, stdout=subprocess.PIPE)
     cli = subprocess.run(str_cmd, shell=True, stdout=subprocess.PIPE)
     pre_parse = str(cli.stdout).split('\\n')
@@ -379,7 +379,7 @@ def process_dagInfo(net, chain_name, hash):
             }
         if datum.isDatumToken() == True:
             token_decl = datum.getDatumToken()
-            if token_decl.typeStr == "CF20_DECL":
+            if token_decl.typeStr == "CF50_DECL":
                 inf_datum_data = {
                     'token_decl':{
                         'ticker': token_decl.ticker,
