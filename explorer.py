@@ -415,22 +415,21 @@ def txListInfo(params, response):
 def process_txListInfo(net, count, reverse, page = 1, ):
     chain_net = API_CellFrame.ChainNet.byName(net)
     ledger = chain_net.getLedger()
-
+    count_tx = ledger.countFromTo()
     transactions = []
-
-    if reverse == None:
-        datums_tx = ledger.getTransactions(count, page)
-    else:
-        count_tx = ledger.countFromTo()
-        page = count_tx // 100 + 2 - page
-        datums_tx = ledger.getTransactions(count, page)
-        page = page -1
-        count =  count - len(datums_tx)
-        if count != 0: 
-            datums_tx2 = ledger.getTransactions(count, page)
-            datums_tx.extend(datums_tx2)
-        else:
-            datums_tx = datums_tx 
+    datums_tx = ledger.getTransactions(count_tx, 1)
+#    else:
+#        count_tx = ledger.countFromTo()
+#        page = count_tx // 100 + 2 - page
+#        datums_tx = ledger.getTransactions(count, page)
+#        page = page -1
+#        count =  count - len(datums_tx)
+#        if count != 0: 
+#            datums_tx2 = ledger.getTransactions(count, page)
+#            datums_tx.extend(datums_tx2)
+#        else:
+#            datums_tx = datums_tx 
+ 
     for datum_tx in datums_tx:
         items = datum_tx.getItems()
         obj_token = None
@@ -472,6 +471,9 @@ def process_txListInfo(net, count, reverse, page = 1, ):
         txs = txs
     else:
         txs = list(reversed(txs))
+    start = int(count) * int(page) - int(count)
+    end = int(count) * int(page)
+    txs = txs[start: end]
     res = {'transactions': txs}
     
     return res
