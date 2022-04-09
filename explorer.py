@@ -333,6 +333,13 @@ def process_dagInfo(net, chain_name, hash):
     chain_net = Net.byName(net)
     chain = chain_net.getChainByName(chain_name)
     event_hash = HashFast.fromString(hash)
+    if event_hash is None:
+        return {
+            "error": {
+                "code": 21,
+                "msg": "Failed to convert the string representation of the hash '"+str(hash)+"' to an object of type HashFast. The string hash may have been malformed."
+            }
+        }
     dag = chain.getDag()
     event = dag.findByHash(event_hash)
     if event == None:
@@ -500,6 +507,13 @@ def process_txInfo(net, hash):
         return ({"code":30, "error": "Can't search network with name: " + net}, False)
     ledger = chain_net.getLedger()
     datum_hash = HashFast.fromString(hash)
+    if datum_hash is None:
+        return ({
+            "error": {
+                "code": 21,
+                "msg": "Failed to convert the string representation of the hash '"+str(hash)+"' to an object of type HashFast. The string hash may have been malformed."
+            }
+        }, False)
     datum_tx =  chain_net.getTxByHash(datum_hash)
     if datum_tx is None:
         datum_tx = ledger.txFindByHash(datum_hash)
