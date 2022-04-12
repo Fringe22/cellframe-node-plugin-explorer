@@ -1,8 +1,9 @@
-from DAP.Core import AppContext, Math
+from DAP.Core import AppContext, Math, logIt
 from DAP.Crypto import HashFast
 from DAP.Network import ServerCore, HttpSimple
 from CellFrame.Network import Net
 from CellFrame.Chain import ChainAddr
+from CellFrame.Consensus import Block
 import subprocess
 import json
 import datetime
@@ -135,6 +136,94 @@ def handler_expl(sh, httpCode):
             sh.replyAdd(json.dumps(res_json).encode('utf-8'))
             httpCode.set(200)
             return
+    elif method == "blockListCount":
+        chain = args.get("chain", None)
+        val = is_valid_args(args, True)
+        if val[0] is False:
+            ret_str = json.dumps(val[1])
+            sh.replyAdd(ret_str.encode('utf-8'))
+            httpCode.set(200)
+            return
+        else:
+            res_json = process_blockListInfo(net, chain)
+            sh.replyAdd(json.dumps({
+                'net':net,
+                'chain':chain,
+                'count':len(res_json['blocks'])
+            }).encode('utf-8'))
+            httpCode.set(200)
+            return
+    elif method == "blockListLimited":
+        chain = args.get("chain", None)
+        val = is_valid_args(args, True)
+        if val[0] is False:
+            ret_str = json.dumps(val[1])
+            sh.replyAdd(ret_str.encode('utf-8'))
+            httpCode.set(200)
+            return
+        else:
+            res_json = process_blockListInfo(net, chain)
+            blocks = res_json['blocks']
+            lenght = len(blocks)
+            count = args.get('count', None)
+            page = args.get('page', 1)
+            reverse = args.get('reverse', None)
+
+            if count == None:
+                ret_str = "{\"error\":{\"code\":18, \"msg\":\"A request to increase the limited number of blocks must " \
+                          "take into account the number of parameters that sets the number of blocks displayed.\"}}"
+            else:
+                blocks = sort(blocks, 'created')
+
+                if reverse == None:
+                    blocks = blocks
+                else:
+                    blocks = list(reversed(blocks))
+                if int(count) <= lenght:
+                    if (int(page) <= 1):
+                        offset = 0
+                    else:
+                        offset = int(count) * (int(page) - 1)
+                    if offset < lenght:
+                        i_start = offset
+                        i_end = i_start + int(count)
+                        if i_end > lenght:
+                            i_end = lenght
+                        new_event_list = []
+                        if i_start == i_end:
+                            new_event_list.append(blocks[i_start])
+                        for i in range(i_start, i_end):
+                            new_event_list.append(blocks[i])
+                        ret_str = json.dumps({
+                            'net': net,
+                            'chain': chain,
+                            'blocks': new_event_list
+                        })
+                        sh.replyAdd(ret_str.encode('utf-8'))
+                        httpCode.set(200)
+                        return
+                    else:
+                        ret_str = "{\"error\":{\"code\":19, \"msg\":\"The number of displayed blocks and the page " \
+                                  "number are incorrectly set, an error occurred, the offset is greater than the number" \
+                                  " of blocks. \"}}"
+                else:
+                    ret_str = "{\"error\":{\"code\":20, \"msg\":\"There was an error related to the fact that it is " \
+                              "required to display more event than there are in the chain or than remain in the " \
+                              "chain after the offset.\"}}"
+            sh.replyAdd(json.dumps(ret_str).encode('utf-8'))
+            httpCode.set(200)
+            return
+    elif method == "block":
+        val = is_valid_args(args, True, True)
+        if val[0] is False:
+            ret_str = json.dumps(val[1])
+            sh.replyAdd(ret_str.encode('utf-8'))
+            httpCode.set(200)
+            return
+        else:
+            chain = args.get('chain', None)
+            hash = args.get('hash', None)
+            ret_str = json.dumps(process_blockInfo(net, chain, hash))
     elif method == "dagListCount":
         chain = args.get("chain", None)
         val = is_valid_args(args, True)
@@ -310,6 +399,125 @@ def getSignsDictInArr(signs, chain_net):
 def dagListInfo(params, response):
     response.Result = json.dumps(process_dagListInfo(params[0], params[1]))
 
+def process_blockListInfo(net, chain_name):
+    chain_net = Net.byName(net)
+    chain = chain_net.getChainByName(chain_name)
+    iter = chain.createAtomItem(False)
+    ptr = chain.atomIterGetFirst(iter)
+    blocks = []
+    if ptr is not None:
+        while ptr[0] is not None:
+            bck = Block.fromAtom(ptr[0], ptr[1])
+            blocks.append({'hash': str(bck.hash), 'created': p_dateTimeToDict(bck.created)})
+            ptr = chain.atomIterGetNext(iter)
+        return {"blocks": blocks}
+    else:
+        return {
+            "error": {
+                "code": 22,
+                "msg": "Failed to get a pointer to the first element in the chain, the chain may be empty."
+            }
+        }
+
+def parse_datum(datum):
+    inf_datum_data = None
+    if datum.isDatumTX() == True:
+        tx = datum.getDatumTX()
+        inf_datum_data = {
+            'tx': {
+                'hash': filter(str(tx.hash), '\u0000')
+            }
+        }
+    if datum.isDatumTokenEmission() == True:
+        token_e = datum.getDatumTokenEmission()
+        data = None
+        if token_e.typeStr == "TOKEN_EMISSION_TYPE_AUTH":
+            auth_data = token_e.data
+            auth_signs = getSignsDictInArr(auth_data, chain_net)
+            data = {
+                "auth": auth_signs
+            }
+        else:
+            data = token_e.data
+        inf_datum_data = {
+            'token_emission': {
+                'version': token_e.version,
+                'type': token_e.typeStr,
+                'ticker': token_e.ticker,
+                'addr': filter(str(token_e.addr), '\u0000'),
+                'value': token_e.value.coins,
+                'data': data
+            }
+        }
+    if datum.isDatumToken() == True:
+        token_decl = datum.getDatumToken()
+        if token_decl.typeStr == "CF50_DECL":
+            inf_datum_data = {
+                'token_decl': {
+                    'ticker': token_decl.ticker,
+                    'type': token_decl.typeStr,
+                    'data': {
+                        'flags': token_decl.data.flags,
+                        'decimals': token_decl.data.decimals,
+                        'tsd_token_size': token_decl.data.tsd_total_size
+                    }
+                }
+            }
+        else:
+            inf_datum_data = {
+                'token_decl': {
+                    'ticker': token_decl.ticker,
+                    'type': token_decl.typeStr,
+                    'data': token_decl.data
+                }
+            }
+    datum_dict = {
+        'size': datum.getSize(),
+        'version': datum.versionStr,
+        'created': p_dateTimeToDict(datum.tsCreated),
+        'type': datum.getTypeStr(),
+        'data': inf_datum_data
+    }
+    return  datum_dict
+
+def process_blockInfo(net, chain_name, hash):
+    chain_net = Net.byName(net)
+    chain = chain_net.getChainByName(chain_name)
+    iter = chain.createAtomItem(False)
+    hashFast = HashFast.fromString(hash)
+    if hashFast is not None:
+        ptr = chain.atomFindByHash(iter, hashFast)
+        bck = Block.fromAtom(ptr[0], ptr[1])
+        meta = bck.metaData
+        meta_lnk = []
+        for el in meta['links']:
+            meta_lnk.append(str(el))
+        signs = getSignsDictInArr(bck.signs, chain_net)
+        datums = bck.datums
+        p_datums = []
+        for datum in datums:
+            p_datums.append(parse_datum(datum))
+        obj = {
+            'version': str(bck.version),
+            'cellId': str(bck.cellId),
+            'chainId': str(bck.chainId),
+            'created': p_dateTimeToDict(bck.created),
+            'meta': {
+                'blockPrevHash': str(meta['blockPrevHash']),
+                'blockAnchorHash': str(meta['blockAnchorHash']),
+                'merkle': str(meta['merkle']),
+                'links': meta_lnk,
+                'isGenesis': meta['isGenesis'],
+                'nonce': meta['nonce'],
+                'nonce2': meta['nonce2']
+            },
+            'datums': p_datums,
+            'signs': signs
+        }
+        return obj
+    else:
+        return {'code':21, "msg": "The string is not in the correct hash format."}
+
 def process_dagListInfo(net, chain):
     str_cmd = '/opt/cellframe-node/bin/cellframe-node-cli dag event list -net '+net+' -chain '+chain+' -from events'
     subprocess.run(str_cmd, shell=True, stdout=subprocess.PIPE)
@@ -355,64 +563,7 @@ def process_dagInfo(net, chain_name, hash):
         for link in links:
             links_arr.append(filter(str(link), '\u0000'))
         datum = event.datum
-        inf_datum_data = None
-        if datum.isDatumTX() == True:
-            tx = datum.getDatumTX()
-            inf_datum_data = {
-                'tx':{
-                    'hash': filter(str(tx.hash), '\u0000')
-                }
-            }
-        if datum.isDatumTokenEmission() == True:
-            token_e = datum.getDatumTokenEmission()
-            data = None
-            if token_e.typeStr == "TOKEN_EMISSION_TYPE_AUTH":
-                auth_data = token_e.data
-                auth_signs = getSignsDictInArr(auth_data, chain_net)
-                data = {
-                    "auth": auth_signs
-                }
-            else:
-                data = token_e.data
-            inf_datum_data = {
-                'token_emission':{
-                    'version': token_e.version,
-                    'type': token_e.typeStr,
-                    'ticker': token_e.ticker,
-                    'addr': filter(str(token_e.addr),'\u0000'),
-                    'value': token_e.value.coins,
-                    'data': data
-                }
-            }
-        if datum.isDatumToken() == True:
-            token_decl = datum.getDatumToken()
-            if token_decl.typeStr == "CF50_DECL":
-                inf_datum_data = {
-                    'token_decl':{
-                        'ticker': token_decl.ticker,
-                        'type': token_decl.typeStr,
-                        'data': {
-                            'flags': token_decl.data.flags,
-                            'decimals': token_decl.data.decimals,
-                            'tsd_token_size': token_decl.data.tsd_total_size
-                        }
-                    }
-                }
-            else:
-                inf_datum_data = {
-                    'token_decl':{
-                        'ticker': token_decl.ticker,
-                        'type': token_decl.typeStr,
-                        'data': token_decl.data
-                    }
-            }
-        datum_dict = {
-            'size': datum.getSize(),
-            'version': datum.versionStr,
-            'created': p_dateTimeToDict(datum.tsCreated),
-            'type': datum.getTypeStr(),
-            'data': inf_datum_data
-        }
+        datum_dict = parse_datum(datum)
         signs = event.signs
         signs_array = getSignsDictInArr(signs, chain_net)
         dag_event = {

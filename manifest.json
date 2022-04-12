@@ -1,6 +1,6 @@
 { 
         "name": "explorer",
-        "version": "1.0-2",
+        "version": "1.0-3",
         "author": "DEMLABS (C) 2022",
         "dependencies": [],
         "description": "This plugin does the work of the backend for the blockchain explorer."
