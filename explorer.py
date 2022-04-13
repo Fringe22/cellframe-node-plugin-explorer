@@ -173,7 +173,7 @@ def handler_expl(sh, httpCode):
                 ret_str = "{\"error\":{\"code\":18, \"msg\":\"A request to increase the limited number of blocks must " \
                           "take into account the number of parameters that sets the number of blocks displayed.\"}}"
             else:
-                blocks = sort(blocks, 'created')
+                blocks = sort(blocks, 'date')
 
                 if reverse == None:
                     blocks = blocks
@@ -408,7 +408,7 @@ def process_blockListInfo(net, chain_name):
     if ptr is not None:
         while ptr[0] is not None:
             bck = Block.fromAtom(ptr[0], ptr[1])
-            blocks.append({'hash': str(bck.hash), 'created': p_dateTimeToDict(bck.created)})
+            blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
             ptr = chain.atomIterGetNext(iter)
         return {"blocks": blocks}
     else:
@@ -499,8 +499,8 @@ def process_blockInfo(net, chain_name, hash):
             p_datums.append(parse_datum(datum, chain_net))
         obj = {
             'version': str(bck.version),
-            'cellId': str(bck.cellId),
-            'chainId': str(bck.chainId),
+            'cell_id': str(bck.cellId),
+            'chain_id': str(bck.chainId),
             'created': p_dateTimeToDict(bck.created),
             'meta': {
                 'blockPrevHash': str(meta['blockPrevHash']),
