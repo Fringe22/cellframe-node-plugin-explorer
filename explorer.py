@@ -419,7 +419,7 @@ def process_blockListInfo(net, chain_name):
             }
         }
 
-def parse_datum(datum):
+def parse_datum(datum, chain_net):
     inf_datum_data = None
     if datum.isDatumTX() == True:
         tx = datum.getDatumTX()
@@ -496,7 +496,7 @@ def process_blockInfo(net, chain_name, hash):
         datums = bck.datums
         p_datums = []
         for datum in datums:
-            p_datums.append(parse_datum(datum))
+            p_datums.append(parse_datum(datum, chain_net))
         obj = {
             'version': str(bck.version),
             'cellId': str(bck.cellId),
@@ -563,7 +563,7 @@ def process_dagInfo(net, chain_name, hash):
         for link in links:
             links_arr.append(filter(str(link), '\u0000'))
         datum = event.datum
-        datum_dict = parse_datum(datum)
+        datum_dict = parse_datum(datum, chain_net)
         signs = event.signs
         signs_array = getSignsDictInArr(signs, chain_net)
         dag_event = {
