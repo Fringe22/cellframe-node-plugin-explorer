@@ -525,7 +525,12 @@ def process_dagListInfo(net, chain):
     pre_parse = str(cli.stdout).split('\\n')
     pre_parse_header = pre_parse[len(pre_parse) - 4].split(":")[0].split(".")
     events = []
-    for i in range(0, len(pre_parse) - 4):
+    event_0_hash = pre_parse[0].split(":")[0]
+    event_0_hash = filter(event_0_hash, '\\t')
+    event_0_hash = filter(event_0_hash, "b'")
+    event_0_date = p_dateTimeToDict(pre_parse[0].split("=")[1])
+    events.append({"hash":event_0_hash, "date": event_0_date});
+    for i in range(1, len(pre_parse) - 4):
         event_hash = pre_parse[i].split(":")[0]
         event_hash = filter(event_hash, '\\t')
         event_date = p_dateTimeToDict(pre_parse[i].split("=")[1])
