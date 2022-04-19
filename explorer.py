@@ -375,13 +375,9 @@ def getSignsDictInArr(signs, chain_net):
     for sig in signs:
         type = sig.type
         print(type)
-        pkey = sig.pkey
-        pkey_type = pkey.type
-        # pkey_hash = pkey.hash
-        pkey_size = pkey.size
         pkey_dict = {
-            'type': str(pkey_type),
-            'size': pkey_size
+            'type': "UNDEFINED",
+            'size': 0
         }
         pkey_hash = sig.pkeyHash
         chid = chain_net.id
@@ -545,6 +541,13 @@ def dagInfo(params, response):
 def process_dagInfo(net, chain_name, hash):
     chain_net = Net.byName(net)
     chain = chain_net.getChainByName(chain_name)
+    if chain is None:
+        return {
+            "error": {
+                "code": 23,
+                "msg": "Failed to get chain named "+chain_name+"."
+            }
+        }
     event_hash = HashFast.fromString(hash)
     if event_hash is None:
         return {
