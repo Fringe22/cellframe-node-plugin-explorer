@@ -8,3 +8,14 @@ plugin_explorer_update:
     host_deploy: explorer-subzero
   tags:
     - plugin-explorer
+
+plugin_mileena_update:
+  rules:
+    - if: $CI_COMMIT_REF_NAME == "release-1.1" 
+  script:
+  - cd /home/gitlab-runner/playbooks/sites_deploy/
+  - ansible-playbook plugin_explorer_update.yml
+  variables:
+    host_deploy: explorer-mileena
+  tags:
+    - plugin-mileena
