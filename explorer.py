@@ -612,6 +612,7 @@ def process_txListInfo(net, count, reverse, page = 1, ):
         items = datum_tx.getItems()
         obj_token = None
         obj_out = []
+        obj_out_cond = None
         if items is not None:
             for item in items:
                 if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
@@ -621,6 +622,13 @@ def process_txListInfo(net, count, reverse, page = 1, ):
                                  'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
                                  'emissionChainId': str(item.tokenEmissionChainId)
                     }
+                if str(type(item)) == "<class 'CellFrame.ChainTxOutCondSubType'>":
+                    obj_out_cond = {
+                        'expiries': str(item.tsExpires),
+                        'value': item.value,
+                        'type': item.typeSubtype
+                    }
+                    # out cond
         if obj_token == None:
             tx = chain_net.getTxByHash(datum_tx.hash)
             if tx is not None:
@@ -683,6 +691,7 @@ def process_txInfo(net, hash):
     tx_out = []
     tx_sig = None
     tx_token = None
+    tx_out_cond = None
     for item in items:
         if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
             tx_in.append({'prevHash':filter(str(item.prevHash), '\u0000'), 'prevIdx': item.prevIdx})
@@ -710,6 +719,12 @@ def process_txInfo(net, hash):
                 'emissionHash': filter(str(item.tokenEmissionHash), '\u0000'),
                 'emissionChainId': str(item.tokenEmissionChainId)
             }
+        elif str(type(item)) == "<class 'CellFrame.ChainTxOutCond'>":
+            tx_out_cond = {
+                'expires': str(item.tsExpires),
+                'value': str(item.value),
+                'type': str(item.typeSubtype)
+            }
         if tx_token == None:
             ticker = ledger.txGetTokenTickerByHash(datum_hash)
             tx_token = {
@@ -730,8 +745,15 @@ def process_txInfo(net, hash):
 def walletInfo(params, response):
     response.Result = json.dumps(process_walletInfo(params[0]))
 
-def process_walletInfo(addr):
-    addr = ChainAddr.fromStr(addr)
+def process_walletInfo(addr_name):
+    addr = ChainAddr.fromStr(addr_name)
+    if addr is None: 
+        return {
+            "error": {
+                "code": 24,
+                "msg": "Failed to get node address from "+addr_name+" string representation."
+            }
+        }
     net_id = addr.getNetId()
     chain_net = Net.byId(net_id)
     ledger = chain_net.getLedger()
@@ -741,7 +763,7 @@ def process_walletInfo(addr):
         for token in tokens:
             balance = ledger.calcBalance(addr, token)
             arr_tokens.append({'token':token, 'coins': balance[0], 'datoshi':balance[1]})
-    res = {'addr': addr, "net": chain_net.getName(), "balance": arr_tokens}
+    res = {'addr': str(addr), "net": chain_net.getName(), "balance": arr_tokens}
     return res
 
 def init():
