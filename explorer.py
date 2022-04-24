@@ -723,7 +723,7 @@ def process_txInfo(net, hash):
             tx_out_cond = {
                 'expires': str(item.tsExpires),
                 'value': str(item.value),
-                'type': str(item.typeSubtype)
+#                'type': str(item.typeSubtype)
             }
         if tx_token == None:
             ticker = ledger.txGetTokenTickerByHash(datum_hash)
