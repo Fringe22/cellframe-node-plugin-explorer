@@ -693,6 +693,7 @@ def process_txInfo(net, hash):
     tx_token = None
     tx_out_cond = None
     for item in items:
+        print(type(item))
         if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
             tx_in.append({'prevHash':filter(str(item.prevHash), '\u0000'), 'prevIdx': item.prevIdx})
         elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
@@ -706,10 +707,6 @@ def process_txInfo(net, hash):
                 'sign':{
                     'type':str(sign.type),
                     'size':sign.size,
-                    # 'pkey':{
-                        # 'type': str(pkey.type),
-                        # 'hash': filter(str(pkey.hash), '\u0000')
-                    # }
                     'pkeyHash':filter(str(sign.pkeyHash), '\u0000')
                 }
             }
@@ -723,7 +720,7 @@ def process_txInfo(net, hash):
             tx_out_cond = {
                 'expires': str(item.tsExpires),
                 'value': str(item.value),
-#                'type': str(item.typeSubtype)
+                'type': str(item.typeSubtype)
             }
         if tx_token == None:
             ticker = ledger.txGetTokenTickerByHash(datum_hash)
@@ -737,6 +734,7 @@ def process_txInfo(net, hash):
         'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
         'in': tx_in,
         'out': tx_out,
+        'out_cond': tx_out_cond,
         'sig': tx_sig,
         'token': tx_token
     }
@@ -762,7 +760,7 @@ def process_walletInfo(addr_name):
     if len(tokens) > 0:
         for token in tokens:
             balance = ledger.calcBalance(addr, token)
-            arr_tokens.append({'token':token, 'coins': balance[0], 'datoshi':balance[1]})
+            arr_tokens.append({'token':token, 'coins': balance.coins, 'datoshi':str(balance)})
     res = {'addr': str(addr), "net": chain_net.getName(), "balance": arr_tokens}
     return res
 
