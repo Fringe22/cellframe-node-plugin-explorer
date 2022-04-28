@@ -693,7 +693,6 @@ def process_txInfo(net, hash):
     tx_token = None
     tx_out_cond = None
     for item in items:
-        print(type(item))
         if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
             tx_in.append({'prevHash':filter(str(item.prevHash), '\u0000'), 'prevIdx': item.prevIdx})
         elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
@@ -718,8 +717,8 @@ def process_txInfo(net, hash):
             }
         elif str(type(item)) == "<class 'CellFrame.ChainTxOutCond'>":
             tx_out_cond = {
-                'expires': str(item.tsExpires),
-                'value': str(item.value),
+                'expires': p_dateTimeToDict(item.tsExpires),
+                'value': item.value.coins,
                 'type': str(item.typeSubtype)
             }
         if tx_token == None:
