@@ -2,7 +2,7 @@ from DAP.Core import AppContext, Math, logIt
 from DAP.Crypto import HashFast
 from DAP.Network import ServerCore, HttpSimple
 from CellFrame.Network import Net
-from CellFrame.Chain import ChainAddr
+from CellFrame.Chain import ChainAddr, Mempool
 from CellFrame.Consensus import Block
 import subprocess
 import json
@@ -312,14 +312,6 @@ def handler_expl(sh, httpCode):
             chain = args.get('chain', None)
             hash = args.get('hash', None)
             ret_str = json.dumps(process_dagInfo(net, chain, hash))
-    elif method == "txList":
-        count_tx = 0
-        for net_name in chains_for_net:
-            if net_name['net'] == net:
-                for chain_name in net_name['chains']:
-                    chain = chain_net.getChainByName(chain_name)
-                    count_tx += chain.countTx()
-        ret_str = json.dumps(process_txListInfo(net, count_tx))
     elif method == "txListCount":
         chain_net = Net.byName(net)
         ledger = chain_net.getLedger()
@@ -341,6 +333,29 @@ def handler_expl(sh, httpCode):
             tx_list = process_txListInfo(net, int(count), reverse, int(page), )
 
             ret_str = json.dumps({'transactions': tx_list})
+    elif method == "txListMempool":
+        #val = is_valid_args(args, True)
+        #if val[0] is False:
+        #    ret_str = json.dumps(val[1])
+        #    sh.replyAdd(ret_str.encode('utf-8'))
+        #    httpCode.set(200)
+        #    return
+        #else:
+        #    chain = args.get('chain', None)
+        chain_net = Net.byName(net)
+        datums = Mempool.list(chain_net)
+        transactions = []
+        for datum in datums:
+            if datum.isDatumTX():
+                datum_tx = datum.getDatumTX()
+                chain_net = Net.byName(net)
+                tx = parse_datum(datum_tx, chain_net)
+                transactions.append(tx)
+        ret_str = json.dumps(transactions)
+        sh.replyAdd(ret_str.encode('utf-8'))
+        httpCode.set(200)
+        return
+
     elif method == "tx":
         val = is_valid_args(args, False, True)
         if val[0] is False:
@@ -589,6 +604,94 @@ def process_dagInfo(net, chain_name, hash):
 def txListInfo(params, response):
     response.Result = json.dumps(process_txListInfo(params[0]))
 
+def parse_datum_tx(datum_tx, chain_net, onlyToken):
+    ledger = chain_net.getLedger()
+    items = datum_tx.getItems()
+    if onlyToken is True:
+        obj_out = []
+        obj_token = None
+        for item in items:
+            if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
+                obj_out.append({'addr': str(item.addr), 'value': item.value.coins})
+            if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                obj_token = {'ticker': item.ticker,
+                             'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
+                             'emissionChainId': str(item.tokenEmissionChainId)
+                             }
+        if obj_token == None:
+            tx = chain_net.getTxByHash(datum_tx.hash)
+            if tx is not None:
+                tx_items = tx.getItems()
+                if tx_items is not None:
+                    for item in tx_items:
+                        if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                            obj_token = {'ticker': item.ticker,
+                                         'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
+                                         'emissionChainId': str(item.tokenEmissionChainId)
+                                         }
+        if obj_token == None:
+            ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
+            obj_token = {
+                'ticker': ticker
+            }
+        obj_tx = {
+            'hash': str(datum_tx.hash),
+            'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
+            'out': obj_out,
+            'token': obj_token
+        }
+        return obj_tx
+    else:
+        tx_in = []
+        tx_out = []
+        tx_sig = None
+        tx_token = None
+        tx_out_cond = None
+        for item in items:
+            if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
+                tx_in.append({'prevHash': filter(str(item.prevHash), '\u0000'), 'prevIdx': item.prevIdx})
+            elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
+                tx_out.append({'addr': str(item.addr), 'value': item.value.coins})
+            elif str(type(item)) == "<class 'CellFrame.ChainTxSig'>":
+                sign = item.sign
+                sig_size = item.sigSize
+                # pkey = sign.pkey
+                tx_sig = {
+                    'size': sig_size,
+                    'sign': {
+                        'type': str(sign.type),
+                        'size': sign.size,
+                        'pkeyHash': filter(str(sign.pkeyHash), '\u0000')
+                    }
+                }
+            elif str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                tx_token = {
+                    'ticker': item.ticker,
+                    'emissionHash': filter(str(item.tokenEmissionHash), '\u0000'),
+                    'emissionChainId': str(item.tokenEmissionChainId)
+                }
+            elif str(type(item)) == "<class 'CellFrame.ChainTxOutCond'>":
+                tx_out_cond = {
+                    'expires': p_dateTimeToDict(item.tsExpires),
+                    'value': item.value.coins,
+                    'type': str(item.typeSubtype)
+                }
+            if tx_token == None:
+                ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
+                tx_token = {
+                    'ticker': ticker
+                }
+        transaction = {
+            'hash': filter(str(datum_tx.hash), '\u0000'),
+            'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
+            'in': tx_in,
+            'out': tx_out,
+            'out_cond': tx_out_cond,
+            'sig': tx_sig,
+            'token': tx_token
+        }
+        return transaction
+
 def process_txListInfo(net, count, reverse, page = 1, ):
     chain_net = Net.byName(net)
     ledger = chain_net.getLedger()
@@ -609,48 +712,7 @@ def process_txListInfo(net, count, reverse, page = 1, ):
         else:
             datums_tx = datums_tx 
     for datum_tx in datums_tx:
-        items = datum_tx.getItems()
-        obj_token = None
-        obj_out = []
-        obj_out_cond = None
-        if items is not None:
-            for item in items:
-                if str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-                    obj_out.append({'addr':str(item.addr), 'value':item.value.coins})
-                if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-                    obj_token = {'ticker': item.ticker,
-                                 'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
-                                 'emissionChainId': str(item.tokenEmissionChainId)
-                    }
-                if str(type(item)) == "<class 'CellFrame.ChainTxOutCondSubType'>":
-                    obj_out_cond = {
-                        'expiries': str(item.tsExpires),
-                        'value': item.value,
-                        'type': item.typeSubtype
-                    }
-                    # out cond
-        if obj_token == None:
-            tx = chain_net.getTxByHash(datum_tx.hash)
-            if tx is not None:
-                tx_items = tx.getItems()
-                if tx_items is not None:
-                    for item in tx_items:
-                        if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-                            obj_token = {'ticker': item.ticker,
-                                         'emissionHash': filter(str(item.tokenEmissionHash), '\0000'),
-                                         'emissionChainId': str(item.tokenEmissionChainId)
-                            }
-        if obj_token == None: 
-            ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
-            obj_token = {
-                             'ticker': ticker
-                        }
-        obj_tx = {
-                     'hash': str(datum_tx.hash),
-                     'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
-                     'out': obj_out,
-                     'token': obj_token
-                 }
+        obj_tx = parse_datum_tx(datum_tx, chain_net, True)
         transactions.append(obj_tx)
     txs = sort(transactions, 'dateTime')
     if reverse == None:
@@ -686,57 +748,7 @@ def process_txInfo(net, hash):
         datum_tx = ledger.txFindByHash(datum_hash)
         if datum_tx is None:
             return ({"code":20, "error": "Can't items for transaction with hash: "+hash}, False)
-    items = datum_tx.getItems()
-    tx_in = []
-    tx_out = []
-    tx_sig = None
-    tx_token = None
-    tx_out_cond = None
-    for item in items:
-        if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
-            tx_in.append({'prevHash':filter(str(item.prevHash), '\u0000'), 'prevIdx': item.prevIdx})
-        elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
-            tx_out.append({'addr': str(item.addr), 'value': item.value.coins})
-        elif str(type(item)) == "<class 'CellFrame.ChainTxSig'>":
-            sign = item.sign
-            sig_size = item.sigSize
-            # pkey = sign.pkey
-            tx_sig = {
-                'size':sig_size,
-                'sign':{
-                    'type':str(sign.type),
-                    'size':sign.size,
-                    'pkeyHash':filter(str(sign.pkeyHash), '\u0000')
-                }
-            }
-        elif str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-            tx_token = {
-                'ticker':item.ticker,
-                'emissionHash': filter(str(item.tokenEmissionHash), '\u0000'),
-                'emissionChainId': str(item.tokenEmissionChainId)
-            }
-        elif str(type(item)) == "<class 'CellFrame.ChainTxOutCond'>":
-            tx_out_cond = {
-                'expires': p_dateTimeToDict(item.tsExpires),
-                'value': item.value.coins,
-                'type': str(item.typeSubtype)
-            }
-        if tx_token == None:
-            ticker = ledger.txGetTokenTickerByHash(datum_hash)
-            tx_token = {
-                'ticker': ticker
-            }
-            # tx_item.append({})
-        # else:
-    transaction = {
-        'hash': filter(str(datum_tx.hash), '\u0000'),
-        'dateTime': p_dateTimeToDict(datum_tx.dateCreated),
-        'in': tx_in,
-        'out': tx_out,
-        'out_cond': tx_out_cond,
-        'sig': tx_sig,
-        'token': tx_token
-    }
+    transaction = parse_datum_tx(datum_tx, chain_net, False)
     return (transaction, True)
 
 def walletInfo(params, response):
@@ -765,6 +777,7 @@ def process_walletInfo(addr_name):
 
 def init():
     sc = ServerCore()
+    chx = ChainAddr.fromStr("Rj7J7MiX2bWy8sNyYWQLMM5VpKaY1bzwW3Yo1JLGd5Md1frY8dMWQiW7mdBRncUBnyuaXWnC7bZDTo3R8z71D1LuVbGX1aYzAfncKbaR")
     AppContext.getServer(sc)
     HttpSimple.addProc(sc, "/expl", 96000, handler_expl)
     return 0
