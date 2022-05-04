@@ -1,6 +1,6 @@
 plugin_explorer_update:
   rules:
-    - if: $CI_COMMIT_REF_NAME == "master" 
+    - if: $CI_COMMIT_REF_NAME == "old-master" 
   script:
   - cd /home/gitlab-runner/playbooks/sites_deploy/
   - ansible-playbook plugin_explorer_update.yml
@@ -17,5 +17,16 @@ plugin_mileena_update:
   - ansible-playbook plugin_explorer_update.yml
   variables:
     host_deploy: explorer-mileena
+  tags:
+    - plugin-explorer
+
+plugin_scorpion_update:
+  rules:
+    - if: $CI_COMMIT_REF_NAME == "master" 
+  script:
+  - cd /home/gitlab-runner/playbooks/sites_deploy/
+  - ansible-playbook plugin_explorer_update.yml
+  variables:
+    host_deploy: explorer-scorpion
   tags:
     - plugin-explorer
