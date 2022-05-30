@@ -3,6 +3,7 @@ from DAP.Core import logIt
 from CellFrame.Network import Net
 from DAP.Crypto import HashFast
 from CellFrame.Consensus import Block, DAG
+from CellFrame.Chain import Mempool
 import workDatum
 import json
 
@@ -48,6 +49,29 @@ def http_handler_tx_validation(args):
     net = args.get('net')
     hash = args.get('hash')
     return json.dumps(get_verifications(net, hash))
+
+
+def http_handler_tx_list_mempool(args):
+    net = args.get('net', None)
+    chain_net = Net.byName(net)
+    if chain_net is None:
+        return ""
+    else:
+        datums = Mempool.list(chain_net)
+        transactions = []
+        ledger = chain_net.getLedger()
+        for datum in datums:
+            if datum.isDatumTX() is True:
+                tx = datum.getDatumTX()
+                inf_tx = info(tx, chain_net, isToken=True, isIn=True)
+                if inf_tx['token']['ticker'] is None:
+                    logIt.dap(str(inf_tx['in'][0]['prevHash']))
+                    old_tx = ledger.txFindByHash(HashFast.fromString(inf_tx['in'][0]['prevHash']))
+                    old_tx = info(old_tx, chain_net, isToken=True)
+                    if old_tx['token']['ticker'] is not None:
+                        inf_tx['token']['ticker'] = old_tx['token']['ticker']
+                transactions.append(inf_tx)
+        return json.dumps({'transactions': transactions})
 
 
 def list(net, count, reverse, page=1, ):

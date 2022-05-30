@@ -20,8 +20,6 @@ class httpHandler:
     def add(self, method, func):
         self.arr.append(self.Handler(method, func))
     def processor(self, sh, httpCode):
-        logIt.dap("parse processor")
-        logIt.dap(sh.query)
         pre_args = sh.query.split("&")
         if pre_args[0] == sh.query:
             logIt.dap("sh.query is not method")
@@ -81,6 +79,7 @@ hhttp.add("dagListCount", workDag.http_handler_dag_list_count)
 hhttp.add("dagListLimited", workDag.http_handler_dag_list_limited)
 hhttp.add("dag", workDag.http_handler_dag_info)
 hhttp.add("txListLimited", workTx.http_handler_list)
+hhttp.add("txListMempool", workTx.http_handler_tx_list_mempool)
 hhttp.add("txListCount", workTx.http_handler_list_count)
 hhttp.add("tx", workTx.http_handler_tx)
 hhttp.add("txValidation", workTx.http_handler_tx_validation)
