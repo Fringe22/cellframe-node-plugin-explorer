@@ -1,3 +1,6 @@
+from apport.hookutils import command_output
+
+import common
 from common import *
 from CellFrame.Network import Net
 from DAP.Crypto import HashFast
@@ -15,50 +18,23 @@ def http_handler_block_list(args):
     else:
         net = args.get('net')
         chain = args.get("chain")
-        blocks = list(net, chain)
-    #             res_json = process_blockListInfo(net, chain)
-    #             blocks = res_json['blocks']
-        lenght = len(blocks['blocks'])
         count = args.get('count', None)
         page = args.get('page', 1)
         reverse = args.get('reverse', None)
-        if count == None:
-            return "{\"error\":{\"code\":18, \"msg\":\"A request to increase the limited number of blocks must " \
-                      "take into account the number of parameters that sets the number of blocks displayed.\"}}"
+        max_count = common.count_atom(net, chain)
+        if reverse is None:
+            res = json.dumps(list_block_offset(net, chain, int(count), int(page)))
         else:
-            blocks = sorting(blocks['blocks'], 'date')
-            if reverse == None:
-                blocks = blocks
-            else:
-                blocks = reversed(blocks)
-            if int(count) <= lenght:
-                if (int(page) <= 1):
-                    offset = 0
-                else:
-                    offset = int(count) * (int(page) - 1)
-                if offset < lenght:
-                    i_start = offset
-                    i_end = i_start + int(count)
-                    if i_end > lenght:
-                        i_end = lenght
-                    new_event_list = []
-                    if i_start == i_end:
-                        new_event_list.append(blocks[i_start])
-                    for i in range(i_start, i_end):
-                        new_event_list.append(blocks[i])
-                    return json.dumps({
-                        'net': net,
-                        'chain': chain,
-                        'blocks': new_event_list
-                    })
-                else:
-                    return "{\"error\":{\"code\":19, \"msg\":\"The number of displayed blocks and the page " \
-                              "number are incorrectly set, an error occurred, the offset is greater than the number" \
-                              " of blocks. \"}}"
-            else:
-                return "{\"error\":{\"code\":20, \"msg\":\"There was an error related to the fact that it is " \
-                          "required to display more event than there are in the chain or than remain in the " \
-                          "chain after the offset.\"}}"
+            page = max_count // 100 + 2 - int(page)
+            blocks = list_block_offset(net, chain, int(count), int(page))
+            page = page - 1
+            count = int(count) - len(blocks['blocks'])
+            if count != 0:
+                blocks2 = list_block_offset(net, chain, int(count), page)['events']
+                blocks['events'].extend(blocks2)
+            blocks['blocks'] = list(reversed(blocks['blocks']))
+            res = json.dumps(blocks)
+        return res
 
 
 def http_handler_block_list_count(args):
@@ -69,11 +45,10 @@ def http_handler_block_list_count(args):
     else:
         net = args.get('net')
         chain = args.get("chain")
-        blocks = list(net, chain)
         return json.dumps({
             'net': net,
             'chain': chain,
-            'count': len(blocks['blocks'])
+            'count': common.count_atom(net, chain)
         })
 
 
@@ -91,7 +66,7 @@ def http_handler_block(args):
         return json.dumps(block)
 
 
-def list(net, chain_name):
+def list_block(net, chain_name):
     chain_net = Net.byName(net)
     chain = chain_net.getChainByName(chain_name)
     iter = chain.createAtomItem(False)
@@ -110,6 +85,41 @@ def list(net, chain_name):
                 "msg": "Failed to get a pointer to the first element in the chain, the chain may be empty."
             }
         }
+
+
+def list_block_offset(net, chain_name, count, page):
+    chain_net = Net.byName(net)
+    chain = chain_net.getChainByName(chain_name)
+    if chain is None:
+        return {
+            "error": {
+                "code": 23,
+                "msg": "Failed to get chain named " + chain_name + "."
+            }
+        }
+    atoms = chain.getAtoms(count, page)
+    if atoms is None:
+        return {
+            "error":
+                {
+                    "code": 20,
+                    "msg": "There was an error related to the fact that it is "
+                           "required to display more event than there are in the chain or than remain in the "
+                           "chain after the offset."
+                }
+        }
+    blocks = []
+    for atom in atoms:
+        block = Block.fromAtom(atom[0], atom[1])
+        blocks.append(
+            {
+                'hash': str(block.hash),
+                'date': common.p_dateTimeToDict(block.created)
+            }
+        )
+    blocks = sorting(blocks, 'date')
+    res_obj = {'net': str(net), 'chain': chain_name, 'blocks': blocks}
+    return res_obj
 
 
 def get(net, chain_name, hash):
