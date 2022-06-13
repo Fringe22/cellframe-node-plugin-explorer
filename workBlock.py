@@ -1,5 +1,3 @@
-from apport.hookutils import command_output
-
 import common
 from common import *
 from CellFrame.Network import Net
