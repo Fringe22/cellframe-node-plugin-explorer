@@ -20,46 +20,20 @@ def http_handler_dag_list_limited(args):
         count = args.get('count', None)
         page = args.get('page', 1)
         reverse = args.get('reverse', None)
-        # events = list(net, chain)
-        if count == None:
-            return "{\"error\":{\"code\":18, \"msg\":\"A request to increase the limited number of events must " \
-                      "take into account the number of parameters that sets the number of events displayed.\"}}"
+        max_count = common.count_atom(net, chain)
+        if reverse is None:
+            res = json.dumps(list_dag_offset(net, chain, int(count), int(page)))
         else:
-            # events = common.sorting(list(net, chain), 'date')
-            events = list(net, chain)['events']
-            if reverse == None:
-                events = events
-            else:
-                events = list(reversed(events))
-            lenght = len(events)
-            if int(count) <= lenght:
-                if (int(page) <= 1):
-                    offset = 0
-                else:
-                    offset = int(count) * (int(page) - 1)
-                if offset < lenght:
-                    i_start = offset
-                    i_end = i_start + int(count)
-                    if i_end > lenght:
-                        i_end = lenght
-                    new_event_list = []
-                    if i_start == i_end:
-                        new_event_list.append(events[i_start])
-                    for i in range(i_start, i_end):
-                        new_event_list.append(events[i])
-                    return json.dumps({
-                        'net': net,
-                        'chain': chain,
-                        'events': new_event_list
-                    })
-                else:
-                    return "{\"error\":{\"code\":19, \"msg\":\"The number of displayed events and the page " \
-                              "number are incorrectly set, an error occurred, the offset is greater than the number" \
-                              " of events. \"}}"
-            else:
-                return "{\"error\":{\"code\":20, \"msg\":\"There was an error related to the fact that it is " \
-                          "required to display more event than there are in the chain or than remain in the " \
-                          "chain after the offset.\"}}"
+            page = max_count // 100 + 2 - int(page)
+            events = list_dag_offset(net, chain, int(count), int(page))
+            page = page - 1
+            count = int(count) - len(events['events'])
+            if count != 0:
+                events2 = list_dag_offset(net, chain, int(count), page)['events']
+                events['events'].extend(events2)
+            events['events'] = list(reversed(events['events']))
+            res = json.dumps(events)
+        return res
 
 
 def http_handler_dag_list_count(args):
@@ -70,12 +44,11 @@ def http_handler_dag_list_count(args):
     else:
         net = args.get('net')
         chain = args.get('chain')
-        dags = list(net, chain)
         return json.dumps(
             {
                 'net': net,
                 'chain': chain,
-                'count': len(dags['events'])
+                'count': common.count_atom(net, chain)
             }
         )
 
@@ -93,7 +66,7 @@ def http_handler_dag_info(args):
         return json.dumps(data)
 
 
-def list(net, chain):
+def list_dag(net, chain):
     str_cmd = '/opt/cellframe-node/bin/cellframe-node-cli dag event list -net ' + net + ' -chain ' + chain + ' -from events'
     subprocess.run(str_cmd, shell=True, stdout=subprocess.PIPE)
     cli = subprocess.run(str_cmd, shell=True, stdout=subprocess.PIPE)
@@ -112,6 +85,41 @@ def list(net, chain):
         events.append({"hash": event_hash, "date": event_date})
     events = common.sorting(events, 'date')
     res_obj = {'net': pre_parse_header[0], 'chain': pre_parse_header[1], 'events': events}
+    return res_obj
+
+
+def list_dag_offset(net, chain_name, count, page):
+    chain_net = Net.byName(net)
+    chain = chain_net.getChainByName(chain_name)
+    if chain is None:
+        return {
+            "error": {
+                "code": 23,
+                "msg": "Failed to get chain named " + chain_name + "."
+            }
+        }
+    atoms = chain.getAtoms(count, page)
+    if atoms is None:
+        return {
+            "error":
+                {
+                    "code": 20,
+                    "msg": "There was an error related to the fact that it is "
+                           "required to display more event than there are in the chain or than remain in the "
+                           "chain after the offset."
+                }
+        }
+    events = []
+    for atom in atoms:
+        event = DAG.fromAtom(atom[0], atom[1])
+        events.append(
+            {
+                'hash': str(event.hash),
+                'date': common.p_dateTimeToDict(event.created)
+            }
+        )
+    events = sorting(events, 'date')
+    res_obj = {'net': str(net), 'chain': chain_name, 'events': events}
     return res_obj
 
 
