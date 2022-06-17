@@ -28,8 +28,8 @@ def http_handler_block_list(args):
             page = page - 1
             count = int(count) - len(blocks['blocks'])
             if count != 0:
-                blocks2 = list_block_offset(net, chain, int(count), page)['events']
-                blocks['events'].extend(blocks2)
+                blocks2 = list_block_offset(net, chain, int(count), page)['blocks']
+                blocks['blocks'].extend(blocks2)
             blocks['blocks'] = list(reversed(blocks['blocks']))
             res = json.dumps(blocks)
         return res
