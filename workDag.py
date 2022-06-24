@@ -6,7 +6,7 @@ from CellFrame.Network import Net
 from DAP.Crypto import HashFast
 from DAP.Core import logIt
 from CellFrame.Consensus import DAG
-import json
+import json, math
 
 
 def http_handler_dag_list_limited(args):
@@ -24,16 +24,8 @@ def http_handler_dag_list_limited(args):
         if reverse is None:
             res = json.dumps(list_dag_offset(net, chain, int(count), int(page)))
         else:
-            page = max_count // 100 + 2 - int(page)
-            events = list_dag_offset(net, chain, int(count), int(page))
-            page = page - 1
-            count = int(count) - len(events['events'])
-            if count != 0:
-                events2 = list_dag_offset(net, chain, int(count), page)['events']
-                events['events'].extend(events2)
-            events['events'] = list(reversed(events['events']))
-            res = json.dumps(events)
-        return res
+            res = json.dumps(list_dag_offset_reverse(net, chain, int(count), int(page)))
+            return res
 
 
 def http_handler_dag_list_count(args):
@@ -86,6 +78,47 @@ def list_dag(net, chain):
     events = common.sorting(events, 'date')
     res_obj = {'net': pre_parse_header[0], 'chain': pre_parse_header[1], 'events': events}
     return res_obj
+
+
+def list_dag_offset_reverse(net, chain_name, count, page):
+    max_element = common.count_atom(net, chain_name)
+    if max_element <= count:
+        res = list_dag_offset(net, chain_name, count, page)
+        res['events'] = list(reversed(res['events']))
+        return res
+    page_end = math.ceil(max_element / count)
+    if page == 1 or page == 0:
+        #GET end page
+        res = list_dag_offset(net, chain_name, count, page_end)
+        if res['events'] is None:
+            return res
+        if len(res['events']) == count or page_end - 1 <= 1:
+            res['events'] = list(reversed(res['events']))
+            return res
+        else:
+            delta = count - len(res['events'])
+            priv_page = list_dag_offset(net, chain_name, count, page_end - 1)
+            for i in range(len(priv_page['events']) - delta, 0):
+                del priv_page['events'][i]
+            priv_page['events'] = list(reversed(priv_page['events']))
+            res['events'].append(priv_page['events'])
+            return res
+    else:
+        tpage = page_end - page
+        res = list_dag_offset(net, chain_name, count, tpage)
+        if res['events'] is None:
+            return res
+        delta = (page_end * count) - max_element
+        for i in range(len(res['events']) - delta, 0):
+            del res['events'][i]
+        if tpage - 1 <= 1:
+            return res
+        tpage2 = list_dag_offset(net, chain_name, count, tpage - 1)
+        for i in range(delta, 0):
+            del tpage2['events'][i]
+        tpage2['events'] = list(reversed(tpage2['events']))
+        res['events'].append(tpage2['events'])
+        return res
 
 
 def list_dag_offset(net, chain_name, count, page):
