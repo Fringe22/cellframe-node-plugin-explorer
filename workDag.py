@@ -20,12 +20,11 @@ def http_handler_dag_list_limited(args):
         count = args.get('count', None)
         page = args.get('page', 1)
         reverse = args.get('reverse', None)
-        max_count = common.count_atom(net, chain)
         if reverse is None:
             res = json.dumps(list_dag_offset(net, chain, int(count), int(page)))
         else:
             res = json.dumps(list_dag_offset_reverse(net, chain, int(count), int(page)))
-            return res
+        return res
 
 
 def http_handler_dag_list_count(args):
@@ -98,10 +97,8 @@ def list_dag_offset_reverse(net, chain_name, count, page):
         else:
             delta = count - len(res['events'])
             priv_page = list_dag_offset(net, chain_name, count, page_end - 1)
-            for i in range(len(priv_page['events']) - delta, 0):
-                del priv_page['events'][i]
-            priv_page['events'] = list(reversed(priv_page['events']))
-            res['events'].append(priv_page['events'])
+            for i in range(len(priv_page['events']), len(priv_page['events']) - delta):
+                res['events'].append(priv_page['events'][i])
             return res
     else:
         tpage = page_end - page
@@ -116,8 +113,8 @@ def list_dag_offset_reverse(net, chain_name, count, page):
         tpage2 = list_dag_offset(net, chain_name, count, tpage - 1)
         for i in range(delta, 0):
             del tpage2['events'][i]
-        tpage2['events'] = list(reversed(tpage2['events']))
-        res['events'].append(tpage2['events'])
+        for el in tpage2:
+            res['events'].insert(0, el)
         return res
 
 
