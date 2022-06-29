@@ -81,13 +81,15 @@ def list_block_offset_reverse(net, chain_name, count, page):
     max_element = common.count_atom(net, chain_name)
     if max_element <= count:
         res = list_block_offset(net, chain_name, count, page)
+        if res.get('blocks', None) is None:
+            return res
         res['blocks'] = list(reversed(res['blocks']))
         return res
     page_end = math.ceil(max_element / count)
     if page == 1 or page == 0:
         # GET end page
         res = list_block_offset(net, chain_name, count, page_end)
-        if res['blocks'] is None:
+        if res.get('blocks', None) is None:
             return res
         if len(res['blocks']) == count or page_end - 1 <= 1:
             res['blocks'] = list(reversed(res['blocks']))
@@ -95,15 +97,13 @@ def list_block_offset_reverse(net, chain_name, count, page):
         else:
             delta = count - len(res['blocks'])
             priv_page = list_block_offset(net, chain_name, count, page_end - 1)
-            for i in range(len(priv_page['blocks']) - delta, 0):
-                del priv_page['blocks'][i]
-            priv_page['blocks'] = list(reversed(priv_page['blocks']))
-            res['blocks'].append(priv_page['blocks'])
+            for i in range(len(priv_page['blocks']), len(priv_page['blocks']) - delta):
+                res['blocks'].append(priv_page['blocks'][i])
             return res
     else:
         tpage = page_end - page
         res = list_block_offset(net, chain_name, count, tpage)
-        if res['blocks'] is None:
+        if res.get('blocks', None) is None:
             return res
         delta = (page_end * count) - max_element
         for i in range(len(res['blocks']) - delta, 0):
@@ -113,8 +113,8 @@ def list_block_offset_reverse(net, chain_name, count, page):
         tpage2 = list_block_offset(net, chain_name, count, tpage - 1)
         for i in range(delta, 0):
             del tpage2['blocks'][i]
-        tpage2['blocks'] = list(reversed(tpage2['blocks']))
-        res['blocks'].append(tpage2['blocks'])
+        for el in tpage2:
+            res['events'].insert(0, el)
         return res
 
 
