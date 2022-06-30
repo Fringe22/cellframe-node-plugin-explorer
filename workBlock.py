@@ -91,13 +91,13 @@ def list_block_offset_reverse(net, chain_name, count, page):
         res = list_block_offset(net, chain_name, count, page_end)
         if res.get('blocks', None) is None:
             return res
-        if len(res['blocks']) == count or page_end - 1 <= 1:
+        if len(res['blocks']) == count or page_end - 1 < 1:
             res['blocks'] = list(reversed(res['blocks']))
             return res
         else:
             delta = count - len(res['blocks'])
             priv_page = list_block_offset(net, chain_name, count, page_end - 1)
-            for i in range(len(priv_page['blocks']), len(priv_page['blocks']) - delta):
+            for i in range(len(priv_page['blocks']) - 1, len(priv_page['blocks']) - delta - 1, -1):
                 res['blocks'].append(priv_page['blocks'][i])
             return res
     else:
@@ -106,15 +106,14 @@ def list_block_offset_reverse(net, chain_name, count, page):
         if res.get('blocks', None) is None:
             return res
         delta = (page_end * count) - max_element
-        for i in range(len(res['blocks']) - delta, 0):
-            del res['blocks'][i]
+        del res['blocks'][0: delta]
+        res['blocks'] = list(reversed(res['blocks']))
         if tpage - 1 <= 1:
             return res
         tpage2 = list_block_offset(net, chain_name, count, tpage - 1)
-        for i in range(delta, 0):
-            del tpage2['blocks'][i]
-        for el in tpage2:
-            res['events'].insert(0, el)
+        del tpage2['blocks'][0:len(tpage2['blocks']) - delta]
+        for el in tpage2['blocks']:
+            res['blocks'].insert(0, el)
         return res
 
 
@@ -150,6 +149,7 @@ def list_block_offset(net, chain_name, count, page):
         )
     blocks = sorting(blocks, 'date')
     res_obj = {'net': str(net), 'chain': chain_name, 'blocks': blocks}
+    print(len(res_obj['blocks']))
     return res_obj
 
 
