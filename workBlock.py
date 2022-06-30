@@ -87,12 +87,11 @@ def list_block_offset_reverse(net, chain_name, count, page):
         return res
     page_end = math.ceil(max_element / count)
     if page == 1 or page == 0:
-        # GET end page
         res = list_block_offset(net, chain_name, count, page_end)
         if res.get('blocks', None) is None:
             return res
+        res['blocks'] = list(reversed(res['blocks']))
         if len(res['blocks']) == count or page_end - 1 < 1:
-            res['blocks'] = list(reversed(res['blocks']))
             return res
         else:
             delta = count - len(res['blocks'])

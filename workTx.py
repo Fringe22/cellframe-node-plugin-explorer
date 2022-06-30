@@ -78,51 +78,42 @@ def http_handler_tx_list_mempool(args):
 
 
 def list_tx_reverse(net, count, page=1):
-    logIt.notice("START")
     chain_net = Net.byName(net)
     ledger = chain_net.getLedger()
     max_element = ledger.countFromTo()
     if max_element <= count:
-        logIt.notice("COUNT = MAX_ELEMENT")
         res = list_tx(net, count, None, page)
+        if res.get('transactions', None) is None:
+            return res
         res['transactions'] = list(reversed(res['transactions']))
         return res
-    logIt.notice("STEP 1")
     page_end = math.ceil(max_element / count)
     if page == 1 or page == 0:
-        # GET end page
         res = list_tx(net, count, None, page_end)
-        if res['transactions'] is None:
+        if res.get('transactions', None) is None:
             return res
-        if len(res['transactions']) == count or page_end - 1 <= 1:
-            res['transactions'] = list(reversed(res['transactions']))
+        res['transactions'] = list(reversed(res['transactions']))
+        if len(res['transactions']) == count or page_end - 1 < 1:
             return res
         else:
             delta = count - len(res['transactions'])
             priv_page = list_tx(net, count, None, page_end - 1)
-            for i in range(len(priv_page['transactions']) - delta - 1, -1, -1):
-                del priv_page['transactions'][i]
-            priv_page['transactions'] = list(reversed(priv_page['transactions']))
-            res['transactions'].append(priv_page['transactions'])
+            for i in range(len(priv_page['transactions']) - 1, len(priv_page['transactions']) - delta - 1, -1):
+                res['transactions'].append(priv_page['transactions'][i])
             return res
     else:
-        logIt.notice("WSN")
         tpage = page_end - page
-        logIt.notice("WSN1")
         res = list_tx(net, count, None, tpage)
-        logIt.notice("WSN2")
-        if res['transactions'] is None:
+        if res.get('transactions', None) is None:
             return res
         delta = (page_end * count) - max_element
-        for i in range(len(res['transactions']) - delta - 1, -1, -1):
-            del res['transactions'][i]
+        del res['transactions'][0:delta]
         if tpage - 1 <= 1:
             return res
         tpage2 = list_tx(net, count, None, tpage - 1)
-        for i in range(delta - 1, -1, -1):
-            del tpage2['transactions'][i]
-        tpage2['transactions'] = list(reversed(tpage2['transactions']))
-        res['transactions'].append(tpage2['transactions'])
+        del tpage2['transactions'][0:len(tpage2['transactions']) - delta]
+        for el in tpage2['transactions']:
+            res['transactions'].insert(0, el)
         return res
 
 
