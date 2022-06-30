@@ -5,7 +5,7 @@ from DAP.Crypto import HashFast
 from CellFrame.Consensus import Block, DAG
 from CellFrame.Chain import Mempool
 import workDatum
-import json
+import json, math
 
 
 def http_handler_list(args):
@@ -17,7 +17,10 @@ def http_handler_list(args):
         return "{\"error\":{\"code\":15, \"msg\":\"A request to increase the limited number of transactions must " \
                   "take into account the number of parameters that sets the number of transactions displayed.\"}}"
     else:
-        tx_list = list(net, int(count), reverse, int(page))
+        if reverse is None:
+            tx_list = list_tx(net, int(count), None, int(page))
+        else:
+            tx_list = list_tx_reverse(net, int(count), int(page))
         ret_str = json.dumps({'transactions': tx_list})
         return ret_str
 
@@ -74,7 +77,47 @@ def http_handler_tx_list_mempool(args):
         return json.dumps({'transactions': transactions})
 
 
-def list(net, count, reverse, page=1, ):
+def list_tx_reverse(net, count, page=1):
+    chain_net = Net.byName(net)
+    ledger = chain_net.getLedger()
+    max_element = ledger.countFromTo()
+    if max_element <= count:
+        res = list_tx(net, count, None, page)
+        if res.get('transactions', None) is None:
+            return res
+        res['transactions'] = list(reversed(res['transactions']))
+        return res
+    page_end = math.ceil(max_element / count)
+    if page == 1 or page == 0:
+        res = list_tx(net, count, None, page_end)
+        if res.get('transactions', None) is None:
+            return res
+        res['transactions'] = list(reversed(res['transactions']))
+        if len(res['transactions']) == count or page_end - 1 < 1:
+            return res
+        else:
+            delta = count - len(res['transactions'])
+            priv_page = list_tx(net, count, None, page_end - 1)
+            for i in range(len(priv_page['transactions']) - 1, len(priv_page['transactions']) - delta - 1, -1):
+                res['transactions'].append(priv_page['transactions'][i])
+            return res
+    else:
+        tpage = page_end - page
+        res = list_tx(net, count, None, tpage)
+        if res.get('transactions', None) is None:
+            return res
+        delta = (page_end * count) - max_element
+        del res['transactions'][0:delta]
+        if tpage - 1 <= 1:
+            return res
+        tpage2 = list_tx(net, count, None, tpage - 1)
+        del tpage2['transactions'][0:len(tpage2['transactions']) - delta]
+        for el in tpage2['transactions']:
+            res['transactions'].insert(0, el)
+        return res
+
+
+def list_tx(net, count, reverse, page=1, ):
     chain_net = Net.byName(net)
     ledger = chain_net.getLedger()
     transactions = []

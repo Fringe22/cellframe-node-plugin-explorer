@@ -5,7 +5,7 @@ from DAP.Crypto import HashFast
 from CellFrame.Consensus import Block
 from DAP.Core import logIt
 import workDatum
-import json
+import json, math
 
 
 def http_handler_block_list(args):
@@ -23,15 +23,7 @@ def http_handler_block_list(args):
         if reverse is None:
             res = json.dumps(list_block_offset(net, chain, int(count), int(page)))
         else:
-            page = max_count // 100 + 2 - int(page)
-            blocks = list_block_offset(net, chain, int(count), int(page))
-            page = page - 1
-            count = int(count) - len(blocks['blocks'])
-            if count != 0:
-                blocks2 = list_block_offset(net, chain, int(count), page)['blocks']
-                blocks['blocks'].extend(blocks2)
-            blocks['blocks'] = list(reversed(blocks['blocks']))
-            res = json.dumps(blocks)
+            res = json.dumps(list_block_offset_reverse(net, chain, int(count), int(page)))
         return res
 
 
@@ -85,6 +77,45 @@ def list_block(net, chain_name):
         }
 
 
+def list_block_offset_reverse(net, chain_name, count, page):
+    max_element = common.count_atom(net, chain_name)
+    if max_element <= count:
+        res = list_block_offset(net, chain_name, count, page)
+        if res.get('blocks', None) is None:
+            return res
+        res['blocks'] = list(reversed(res['blocks']))
+        return res
+    page_end = math.ceil(max_element / count)
+    if page == 1 or page == 0:
+        res = list_block_offset(net, chain_name, count, page_end)
+        if res.get('blocks', None) is None:
+            return res
+        res['blocks'] = list(reversed(res['blocks']))
+        if len(res['blocks']) == count or page_end - 1 < 1:
+            return res
+        else:
+            delta = count - len(res['blocks'])
+            priv_page = list_block_offset(net, chain_name, count, page_end - 1)
+            for i in range(len(priv_page['blocks']) - 1, len(priv_page['blocks']) - delta - 1, -1):
+                res['blocks'].append(priv_page['blocks'][i])
+            return res
+    else:
+        tpage = page_end - page
+        res = list_block_offset(net, chain_name, count, tpage)
+        if res.get('blocks', None) is None:
+            return res
+        delta = (page_end * count) - max_element
+        del res['blocks'][0: delta]
+        res['blocks'] = list(reversed(res['blocks']))
+        if tpage - 1 <= 1:
+            return res
+        tpage2 = list_block_offset(net, chain_name, count, tpage - 1)
+        del tpage2['blocks'][0:len(tpage2['blocks']) - delta]
+        for el in tpage2['blocks']:
+            res['blocks'].insert(0, el)
+        return res
+
+
 def list_block_offset(net, chain_name, count, page):
     chain_net = Net.byName(net)
     chain = chain_net.getChainByName(chain_name)
@@ -117,6 +148,7 @@ def list_block_offset(net, chain_name, count, page):
         )
     blocks = sorting(blocks, 'date')
     res_obj = {'net': str(net), 'chain': chain_name, 'blocks': blocks}
+    print(len(res_obj['blocks']))
     return res_obj
 
 
