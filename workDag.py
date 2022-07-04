@@ -80,45 +80,14 @@ def list_dag(net, chain):
 
 
 def list_dag_offset_reverse(net, chain_name, count, page):
-    max_element = common.count_atom(net, chain_name)
-    if max_element <= count:
-        res = list_dag_offset(net, chain_name, count, page)
-        if res.get('events', None) is None:
-            return res
-        res['events'] = list(reversed(res['events']))
+    res = list_dag_offset(net, chain_name, count, page, False)
+    if res.get('events', None) is None:
         return res
-    page_end = math.ceil(max_element / count)
-    if page == 1 or page == 0:
-        res = list_dag_offset(net, chain_name, count, page_end)
-        if res.get('events', None) is None:
-            return res
-        res['events'] = list(reversed(res['events']))
-        if len(res['events']) == count or page_end - 1 < 1:
-            return res
-        else:
-            delta = count - len(res['events'])
-            priv_page = list_dag_offset(net, chain_name, count, page_end - 1)
-            for i in range(len(priv_page['events']) - 1, len(priv_page['events']) - delta - 1, -1):
-                res['events'].append(priv_page['events'][i])
-            return res
-    else:
-        tpage = page_end - page
-        res = list_dag_offset(net, chain_name, count, tpage)
-        if res.get('events', None) is None:
-            return res
-        delta = (page_end * count) - max_element
-        del res['events'][0:delta]
-        res['events'] = list(reversed(res['events']))
-        if tpage - 1 <= 1:
-            return res
-        tpage2 = list_dag_offset(net, chain_name, count, tpage - 1)
-        del tpage2['events'][0:len(tpage2['events']) - delta]
-        for el in tpage2['events']:
-            res['events'].insert(0, el)
-        return res
+    res['events'].reverse()
+    return res
 
 
-def list_dag_offset(net, chain_name, count, page):
+def list_dag_offset(net, chain_name, count, page, reverse = True):
     chain_net = Net.byName(net)
     chain = chain_net.getChainByName(chain_name)
     if chain is None:
@@ -128,7 +97,7 @@ def list_dag_offset(net, chain_name, count, page):
                 "msg": "Failed to get chain named " + chain_name + "."
             }
         }
-    atoms = chain.getAtoms(count, page)
+    atoms = chain.getAtoms(count, page, reverse)
     if atoms is None:
         return {
             "error":
