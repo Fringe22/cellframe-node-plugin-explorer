@@ -1,4 +1,5 @@
 import common
+import workTx
 from common import *
 from CellFrame.Network import Net
 from DAP.Crypto import HashFast
@@ -41,6 +42,23 @@ def http_handler_block_list_count(args):
             'count': common.count_atom(net, chain)
         })
 
+
+def http_handler_extract_tx_from_block(args):
+    val = is_valid_args(args, True)
+    if val[0] is False:
+        ret_str = json.dumps(val[1])
+        return ret_str
+    else:
+        net = args.get('net')
+        chain = args.get("chain")
+        block_hash = args.get('hashBlock', None)
+        tx_hash = args.get('hashTx', None)
+        if block_hash is None:
+            return json.dumps({"code": 25, "msg": "The hash of the block in which to find the transaction "
+                                                  "is not specified."})
+        if tx_hash is None:
+            return json.dumps({"code": 26, "msg": "Transaction hash not specified."})
+        return json.dumps(extractTX(net, chain, block_hash, tx_hash))
 
 
 def http_handler_block(args):
@@ -162,3 +180,30 @@ def info(block, chain_net):
         'signs': signs
     }
     return obj
+
+
+def extractTX(net, chain_name, block_hash, tx_hash):
+    chain_net = Net.byName(net)
+    chain = chain_net.getChainByName(chain_name)
+    iter = chain.createAtomItem(False)
+    hashFast = HashFast.fromString(block_hash)
+    if hashFast is not None:
+        ptr = chain.atomFindByHash(iter, hashFast)
+        if ptr[0] is not None or ptr[1] != 0:
+            bck = Block.fromAtom(ptr[0], ptr[1])
+            tx_hf = HashFast.fromString(tx_hash)
+            if tx_hf is None:
+                return {'code': 21, "msg": "The string is not in the correct hash format."}
+            else:
+                datums = bck.datums
+                for datum in datums:
+                    if datum.isDatumTX():
+                        tx = datum.getDatumTX()
+                        if tx.hash == tx_hf:
+                            return workTx.info(tx, chain_net, True, True, True, True, True)
+                return {"error": 24, "msg": "The block could not find a transactions with the specified hash."}
+        else:
+            return {"error": 23, "msg": "Could not find block with hash " + block_hash}
+    else:
+        return {'code': 21, "msg": "The string is not in the correct hash format."}
+    

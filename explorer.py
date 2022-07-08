@@ -86,6 +86,7 @@ hhttp.add("txValidation", workTx.http_handler_tx_validation)
 hhttp.add("blockListLimited", workBlock.http_handler_block_list)
 hhttp.add("blockListCount", workBlock.http_handler_block_list_count)
 hhttp.add("block", workBlock.http_handler_block)
+hhttp.add("extractTxBlock", workBlock.http_handler_extract_tx_from_block)
 
 
 def init():
