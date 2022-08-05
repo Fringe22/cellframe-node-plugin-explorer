@@ -1,0 +1,209 @@
+import common
+import workTx
+from common import *
+from CellFrame.Network import Net
+from DAP.Crypto import HashFast
+from CellFrame.Consensus import Block
+from DAP.Core import logIt
+import workDatum
+import json, math
+
+
+def http_handler_block_list(args):
+    val = is_valid_args(args, True)
+    if val[0] is False:
+        ret_str = json.dumps(val[1])
+        return ret_str
+    else:
+        net = args.get('net')
+        chain = args.get("chain")
+        count = args.get('count', None)
+        page = args.get('page', 1)
+        reverse = args.get('reverse', None)
+        max_count = common.count_atom(net, chain)
+        if reverse is None:
+            res = json.dumps(list_block_offset(net, chain, int(count), int(page)))
+        else:
+            res = json.dumps(list_block_offset_reverse(net, chain, int(count), int(page)))
+        return res
+
+
+def http_handler_block_list_count(args):
+    val = is_valid_args(args, True)
+    if val[0] is False:
+        ret_str = json.dumps(val[1])
+        return ret_str
+    else:
+        net = args.get('net')
+        chain = args.get("chain")
+        return json.dumps({
+            'net': net,
+            'chain': chain,
+            'count': common.count_atom(net, chain)
+        })
+
+
+def http_handler_extract_tx_from_block(args):
+    val = is_valid_args(args, True)
+    if val[0] is False:
+        ret_str = json.dumps(val[1])
+        return ret_str
+    else:
+        net = args.get('net')
+        chain = args.get("chain")
+        block_hash = args.get('hashBlock', None)
+        tx_hash = args.get('hashTx', None)
+        if block_hash is None:
+            return json.dumps({"code": 25, "msg": "The hash of the block in which to find the transaction "
+                                                  "is not specified."})
+        if tx_hash is None:
+            return json.dumps({"code": 26, "msg": "Transaction hash not specified."})
+        return json.dumps(extractTX(net, chain, block_hash, tx_hash))
+
+
+def http_handler_block(args):
+    val = is_valid_args(args, True, True)
+    if val[0] is False:
+        ret_str = json.dumps(val[1])
+        return ret_str
+    else:
+        net = args.get('net', None)
+        chain = args.get('chain', None)
+        hash = args.get('hash', None)
+        block = get(net, chain, hash)
+        return json.dumps(block)
+
+
+def list_block(net, chain_name):
+    chain_net = Net.byName(net)
+    chain = chain_net.getChainByName(chain_name)
+    iter = chain.createAtomItem(False)
+    ptr = chain.atomIterGetFirst(iter)
+    blocks = []
+    if ptr is not None:
+        while ptr[0] is not None:
+            bck = Block.fromAtom(ptr[0], ptr[1])
+            blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
+            ptr = chain.atomIterGetNext(iter)
+        return {"blocks": blocks}
+    else:
+        return {
+            "error": {
+                "code": 22,
+                "msg": "Failed to get a pointer to the first element in the chain, the chain may be empty."
+            }
+        }
+
+
+def list_block_offset_reverse(net, chain_name, count, page):
+    res = list_block_offset(net, chain_name, count, page, False)
+    if res.get('blocks', None) is None:
+        return res
+    res['blocks'].reverse()
+    return res
+
+
+def list_block_offset(net, chain_name, count, page, reverse = True):
+    chain_net = Net.byName(net)
+    chain = chain_net.getChainByName(chain_name)
+    if chain is None:
+        return {
+            "error": {
+                "code": 23,
+                "msg": "Failed to get chain named " + chain_name + "."
+            }
+        }
+    atoms = chain.getAtoms(count, page, reverse)
+    if atoms is None:
+        return {
+            "error":
+                {
+                    "code": 20,
+                    "msg": "There was an error related to the fact that it is "
+                           "required to display more event than there are in the chain or than remain in the "
+                           "chain after the offset."
+                }
+        }
+    blocks = []
+    for atom in atoms:
+        block = Block.fromAtom(atom[0], atom[1])
+        blocks.append(
+            {
+                'hash': str(block.hash),
+                'date': common.p_dateTimeToDict(block.created)
+            }
+        )
+    blocks = sorting(blocks, 'date')
+    res_obj = {'net': str(net), 'chain': chain_name, 'blocks': blocks}
+    print(len(res_obj['blocks']))
+    return res_obj
+
+
+def get(net, chain_name, hash):
+    chain_net = Net.byName(net)
+    chain = chain_net.getChainByName(chain_name)
+    iter = chain.createAtomItem(False)
+    hashFast = HashFast.fromString(hash)
+    if hashFast is not None:
+        ptr = chain.atomFindByHash(iter, hashFast)
+        bck = Block.fromAtom(ptr[0], ptr[1])
+        return info(bck, chain_net)
+    else:
+        return {'code': 21, "msg": "The string is not in the correct hash format."}
+
+
+def info(block, chain_net):
+    meta = block.metaData
+    meta_lnk = []
+    for el in meta['links']:
+        meta_lnk.append(str(el))
+    signs = getSignsDictInArr(block.signs, chain_net)
+    datums = block.datums
+    p_datums = []
+    for datum in datums:
+        p_datums.append(workDatum.parse(datum, chain_net))
+    obj = {
+        'version': str(block.version),
+        'cell_id': str(block.cellId),
+        'chain_id': str(block.chainId),
+        'created': p_dateTimeToDict(block.created),
+        'meta': {
+            'blockPrevHash': str(meta['blockPrevHash']),
+            'blockAnchorHash': str(meta['blockAnchorHash']),
+            'merkle': str(meta['merkle']),
+            'links': meta_lnk,
+            'isGenesis': meta['isGenesis'],
+            'nonce': meta['nonce'],
+            'nonce2': meta['nonce2']
+        },
+        'datums': p_datums,
+        'signs': signs
+    }
+    return obj
+
+
+def extractTX(net, chain_name, block_hash, tx_hash):
+    chain_net = Net.byName(net)
+    chain = chain_net.getChainByName(chain_name)
+    iter = chain.createAtomItem(False)
+    hashFast = HashFast.fromString(block_hash)
+    if hashFast is not None:
+        ptr = chain.atomFindByHash(iter, hashFast)
+        if ptr[0] is not None or ptr[1] != 0:
+            bck = Block.fromAtom(ptr[0], ptr[1])
+            tx_hf = HashFast.fromString(tx_hash)
+            if tx_hf is None:
+                return {'code': 21, "msg": "The string is not in the correct hash format."}
+            else:
+                datums = bck.datums
+                for datum in datums:
+                    if datum.isDatumTX():
+                        tx = datum.getDatumTX()
+                        if tx.hash == tx_hf:
+                            return workTx.info(tx, chain_net, True, True, True, True, True)
+                return {"error": 24, "msg": "The block could not find a transactions with the specified hash."}
+        else:
+            return {"error": 23, "msg": "Could not find block with hash " + block_hash}
+    else:
+        return {'code': 21, "msg": "The string is not in the correct hash format."}
+    
