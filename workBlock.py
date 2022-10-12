@@ -7,6 +7,26 @@ from CellFrame.Consensus import Block
 from DAP.Core import logIt
 import workDatum
 import json, math
+import cacher
+
+
+def cache_load(net_name, chain_name):
+    net = Net.byName(net_name)
+    chain = chain_net.getChainByName(chain_name)
+    cache = cacher.Cacher("Block")
+    count = common.count_atom(net, chain)
+    cache.insert("count", count)
+    blocks = []
+    iter = chain.createAtomItem(False)
+    ptr = chain.atomIterGetFirst(iter)
+    if ptr is not None:
+        while ptr[0] is not None:
+            bck = Block.fromAtom(ptr[0], ptr[1])
+            blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
+            inf_bck = info(bck, chain)
+            cache.insert(str(bck.hash), inf_bck)
+            ptr = chain.atomIterGetNext(iter)
+    cache.insert("blocks", json.dumps(blocks))
 
 
 def http_handler_block_list(args):

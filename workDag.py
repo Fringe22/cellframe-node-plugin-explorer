@@ -7,6 +7,30 @@ from DAP.Crypto import HashFast
 from DAP.Core import logIt
 from CellFrame.Consensus import DAG
 import json, math
+import cacher
+
+
+cache = cacher.Cacher("DAG")
+
+
+def load_cache(net_name, chain_name):
+    net = Net.byName(net_name)
+    chain = chain_net.getChainByName(chain_name)
+    count_events = common.count_atom(net, chain)
+    cache.insert("count", count_events)
+    atoms = chain.getAtoms(count, page, reverse)
+    dags = []
+    for atom in atoms:
+        event = DAG.fromAtom(atom[0], atom[1])
+        dags.append(
+            {
+                'hash': str(event.hash),
+                'date': common.p_dateTimeToDict(event.created)
+            })
+        inf_dag = info(event, chain)
+        cache.insert(str(event.hash), inf_dag)
+    cache.insert("dags", json.dumps(dags))
+
 
 
 def http_handler_dag_list_limited(args):
