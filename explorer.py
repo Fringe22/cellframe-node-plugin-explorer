@@ -2,6 +2,7 @@ from DAP.Core import AppContext, Math, logIt
 from DAP.Network import ServerCore, HttpSimple
 from CellFrame.Network import Net
 from CellFrame.Chain import ChainAddr, Mempool
+from CellFrame import AppCliServer
 import common
 import workDag
 import workTx
@@ -89,7 +90,29 @@ hhttp.add("block", workBlock.http_handler_block)
 hhttp.add("extractTxBlock", workBlock.http_handler_extract_tx_from_block)
 
 
+def cache_reload(argv, indexStrReply):
+    if argv[1] == "reload":
+        subargv = argv[2:]
+        net = None
+        chain = None
+        for i in range(0, len(subargv)):
+            if subargv[i] == "-net":
+                net = subargv[i + 1]
+            if subargv[i] == "-chain":
+                chain = subargv[i + 1]
+        workDag.load_cache(net, chain)
+        AppCliServer.setReplyText("Cache reload from net "+net+" chain "+chain, indexStrReply)
+    else:
+        AppCliServer.setReplyText("Action for command cache_explorer unknown", indexStrReply)
+
+
 def init():
+    logIt.notice("Start writing cache")
+    AppCliServer.cmdItemCreate("cache_explorer", cache_reload, "Work with cache explorer",
+    """
+        This function is needed to work with the explorer cache.
+            reload - reload cache additional options -net <net_name> -chain <chain_name>
+    """)
     sc = ServerCore()
     AppContext.getServer(sc)
     HttpSimple.addProc(sc, "/expl", 96000, hhttp.processor)
