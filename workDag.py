@@ -10,15 +10,13 @@ import json, math
 import cacher
 
 
-cache = cacher.Cacher("DAG")
-
-
 def load_cache(net_name, chain_name):
+    cache = cacher.Cacher("DAG"+"_"+net_name)
     net = Net.byName(net_name)
-    chain = chain_net.getChainByName(chain_name)
-    count_events = common.count_atom(net, chain)
-    cache.insert("count", count_events)
-    atoms = chain.getAtoms(count, page, reverse)
+    chain = net.getChainByName(chain_name)
+    count_events = common.count_atom(net_name, chain_name)
+    cache.insert("count", str(count_events).encode("utf-8"))
+    atoms = chain.getAtoms(count_events, 1, True)
     dags = []
     for atom in atoms:
         event = DAG.fromAtom(atom[0], atom[1])
@@ -27,9 +25,10 @@ def load_cache(net_name, chain_name):
                 'hash': str(event.hash),
                 'date': common.p_dateTimeToDict(event.created)
             })
-        inf_dag = info(event, chain)
-        cache.insert(str(event.hash), inf_dag)
-    cache.insert("dags", json.dumps(dags))
+        inf_dag = json.dumps(info(event, net))
+        print(inf_dag)
+        cache.insert(str(event.hash), inf_dag.encode('utf-8'))
+    cache.insert("dags", json.dumps(dags).encode('utf-8'))
 
 
 
@@ -44,11 +43,22 @@ def http_handler_dag_list_limited(args):
         count = args.get('count', None)
         page = args.get('page', 1)
         reverse = args.get('reverse', None)
+        cache = cacher.Cacher("DAG"+"_"+net)
+        count_in_arr = int(cache.search("count"))
+        arr = json.loads(cache.search("dags"))
+        offset = int(count) * int(page)
+        if int(page) == 0:
+            offset = 0
         if reverse is None:
-            res = json.dumps(list_dag_offset(net, chain, int(count), int(page)))
+            end = offset + int(count)
+            events = arr[offset: end]
+            res_obj = {'net': net, 'chain': chain, 'events': events}
         else:
-            res = json.dumps(list_dag_offset_reverse(net, chain, int(count), int(page)))
-        return res
+            start = len(arr) - offset
+            events = arr[start: len(arr)]
+            events = reverse(events)
+            res_obj = {'net': net, 'chain': chain, 'events': events}
+        return json.dumps(res_obj)
 
 
 def http_handler_dag_list_count(args):
@@ -59,11 +69,13 @@ def http_handler_dag_list_count(args):
     else:
         net = args.get('net')
         chain = args.get('chain')
+        cache = cacher.Cacher("DAG"+"_"+net)
+        count = int(cache.search('count'))
         return json.dumps(
             {
                 'net': net,
                 'chain': chain,
-                'count': common.count_atom(net, chain)
+                'count': count
             }
         )
 
@@ -77,8 +89,10 @@ def http_handler_dag_info(args):
         chain = args.get('chain', None)
         hash = args.get('hash', None)
         net = args.get('net', None)
-        data = get(net, chain, hash)
-        return json.dumps(data)
+        cache = cacher.Cacher("DAG"+"_"+net)
+        data = cache.search(hash)
+        #data = get(net, chain, hash)
+        return data.decode("utf-8")
 
 
 def list_dag(net, chain):
