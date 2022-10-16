@@ -1,3 +1,4 @@
+import DAP
 from DAP.Core import AppContext, Math, logIt
 from DAP.Network import ServerCore, HttpSimple
 from CellFrame.Network import Net
@@ -107,12 +108,17 @@ def cache_reload(argv, indexStrReply):
 
 
 def init():
-    logIt.notice("Start writing cache")
+    cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
+    print(cache_enable)
     AppCliServer.cmdItemCreate("cache_explorer", cache_reload, "Work with cache explorer",
-    """
-        This function is needed to work with the explorer cache.
-            reload - reload cache additional options -net <net_name> -chain <chain_name>
-    """)
+   """
+    This function is needed to work with the explorer cache.
+        reload - reload cache additional options -net <net_name> -chain <chain_name>
+   """)
+    if cache_enable == "true":
+        logIt.notice("Start writing cache")
+    else:
+        logIt.notice("Cache explorer dissabled")
     sc = ServerCore()
     AppContext.getServer(sc)
     HttpSimple.addProc(sc, "/expl", 96000, hhttp.processor)
