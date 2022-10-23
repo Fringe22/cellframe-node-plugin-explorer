@@ -101,7 +101,14 @@ def cache_reload(argv, indexStrReply):
                 net = subargv[i + 1]
             if subargv[i] == "-chain":
                 chain = subargv[i + 1]
-        workDag.load_cache(net, chain)
+
+        if chain == "zerochain":
+            workDag.load_cache(net, "zerochain")
+        elif chain == "main":
+            workBlock.load_cache(net, "main")
+        else:
+            AppCliServer.setReplyText("You have entered an unsupported caching chain.", indexStrReply)
+            return
         AppCliServer.setReplyText("Cache reload from net "+net+" chain "+chain, indexStrReply)
     else:
         AppCliServer.setReplyText("Action for command cache_explorer unknown", indexStrReply)
