@@ -174,7 +174,9 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
                 logIt.debug("Added item [tx_out_cond]", "explorer")
             elif str(type(item)) == "<class 'CellFrame.ChainTxOutCondSubTypeSrvStakeLock'>":
                 tx_out_cond_srvStakeLock = {
-                    'unlock': p_dateTimeToDict(item.timeUnlock)
+                    'unlock': p_dateTimeToDict(item.timeUnlock),
+                    'value': str(item.value),
+                    'reivestPercent': str(item.reinvestPercent)
                 }
             if tx_token == None:
                 ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
