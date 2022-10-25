@@ -175,7 +175,7 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
             elif str(type(item)) == "<class 'CellFrame.ChainTxOutCondSubTypeSrvStakeLock'>":
                 tx_out_cond_srvStakeLock = {
                     'unlock': p_dateTimeToDict(item.timeUnlock),
-                    'value': str(item.value),
+                    'value': item.value.coins,
                     'reivestPercent': str(item.reinvestPercent)
                 }
             if tx_token == None:
