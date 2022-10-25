@@ -1,3 +1,4 @@
+import DAP
 from common import *
 from DAP.Core import logIt
 from CellFrame.Network import Net
@@ -6,6 +7,23 @@ from CellFrame.Consensus import Block, DAG
 from CellFrame.Chain import Mempool
 import workDatum
 import json, math
+import cacher
+
+
+def cache_load(net_name):
+    logIt.notice("Relaod cache transactions")
+    cache = cacher.Cacher("Transactions_" + net_name)
+    net = Net.byName(net_name)
+    ledger = net.getLedger()
+    count_tx = ledger.countFromTo()
+    cache.insert("count", str(count_tx).encode("utf-8"))
+    datums_tx = ledger.getTransactions(count_tx, 1, True)
+    transactions = []
+    for tx in datums_tx:
+        inf_tx = info(tx, net, True, True, True, True, True)
+        cache.insert(inf_tx['hash'], json.dumps(inf_tx).encode("utf-8"))
+        transactions.append(inf_tx)
+    cache.insert("transactions", json.dumps(transactions).encode("utf-8"))
 
 
 def http_handler_list(args):
@@ -17,19 +35,40 @@ def http_handler_list(args):
         return "{\"error\":{\"code\":15, \"msg\":\"A request to increase the limited number of transactions must " \
                   "take into account the number of parameters that sets the number of transactions displayed.\"}}"
     else:
-        if reverse is None:
-            tx_list = list_tx(net, int(count), None, int(page))
+        cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
+        if cache_enable == "true":
+            cache = cacher.Cacher("Transactions_" + net)
+            arr = json.loads(cache.search("transactions"))
+            offset = int(count) * int(page)
+            if int(page) == 0:
+                offset = 0
+            if reverse is None:
+                end = offset + int(count)
+                tx_list = arr[offset: end]
+            else:
+                start = len(arr) - offset
+                tx_list = arr[start: len(arr)]
+                tx_list = reverse(tx_list)
+            return json.dumps({'transactions': tx_list})
         else:
-            tx_list = list_tx(net, int(count), True, int(page))
-        ret_str = json.dumps({'transactions': tx_list})
-        return ret_str
+            if reverse is None:
+                tx_list = list_tx(net, int(count), None, int(page))
+            else:
+                tx_list = list_tx(net, int(count), True, int(page))
+            ret_str = json.dumps({'transactions': tx_list})
+            return ret_str
 
 
 def http_handler_list_count(args):
     net = args.get('net', None)
     chain_net = Net.byName(net)
     ledger = chain_net.getLedger()
-    count_tx = ledger.countFromTo()
+    cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
+    if cache_enable == "false":
+        count_tx = ledger.countFromTo()
+    else:
+        cache = cacher.Cacher("Transactions_" + net)
+        count_tx = int(cache.search('count'))
     obj_count = {
         'net': net,
         'countTx': str(count_tx)
@@ -45,7 +84,13 @@ def http_handler_tx(args):
     else:
         net = args.get('net')
         hash = args.get('hash')
-        return json.dumps(get(net, hash))
+        cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
+        if cache_enable == "true":
+            cache = cacher.Cacher("Transactions_"+net)
+            data = cache.search(hash)
+            return data.decode("utf-8")
+        else:
+            return json.dumps(get(net, hash))
 
 
 def http_handler_tx_validation(args):
