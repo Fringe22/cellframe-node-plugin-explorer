@@ -96,31 +96,37 @@ def cache_reload(argv, indexStrReply):
         subargv = argv[2:]
         net = None
         chain = None
+        en_tx = False
         for i in range(0, len(subargv)):
             if subargv[i] == "-net":
                 net = subargv[i + 1]
             if subargv[i] == "-chain":
                 chain = subargv[i + 1]
+            if subargv[i] == "-txs":
+                en_tx = True
 
-        if chain == "zerochain":
-            workDag.load_cache(net, "zerochain")
-        elif chain == "main":
-            workBlock.load_cache(net, "main")
+        if en_tx == True:
+            workTx.cache_load(net)
+            AppCliServer.setReplyText("Cache transactions reload from net "+net, indexStrReply)
         else:
-            AppCliServer.setReplyText("You have entered an unsupported caching chain.", indexStrReply)
-            return
-        AppCliServer.setReplyText("Cache reload from net "+net+" chain "+chain, indexStrReply)
+            if chain == "zerochain":
+                workDag.load_cache(net, "zerochain")
+            elif chain == "main":
+                workBlock.load_cache(net, "main")
+            else:
+                AppCliServer.setReplyText("You have entered an unsupported caching chain.", indexStrReply)
+                return
+            AppCliServer.setReplyText("Cache reload from net "+net+" chain "+chain, indexStrReply)
     else:
         AppCliServer.setReplyText("Action for command cache_explorer unknown", indexStrReply)
 
 
 def init():
     cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
-    print(cache_enable)
     AppCliServer.cmdItemCreate("cache_explorer", cache_reload, "Work with cache explorer",
    """
     This function is needed to work with the explorer cache.
-        reload - reload cache additional options -net <net_name> -chain <chain_name>
+        reload - reload cache additional options -net <net_name> -chain <chain_name> or -txs
    """)
     if cache_enable == "true":
         logIt.notice("Start writing cache")
