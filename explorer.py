@@ -130,6 +130,21 @@ def init():
    """)
     if cache_enable == "true":
         logIt.notice("Start writing cache")
+        nets = Net.getNets()
+        for net in nets:
+            logIt.notice("Cache load for net: "+str(net))
+            workTx.cache_load(str(net))
+            chains = net.chains
+            for chain in chains:
+                name_cs = chain.getCSName()
+                if name_cs == "dag_poa":
+                    workDag.load_cache(str(net), str(chain))
+                    logIt.notice("The initial build of the DAG events cache on the "+str(net)+" network and the "+str(chain)+" chain has been completed.")
+                    chain.addAtomNotify(workDag.insert_dag_cache, net)
+                elif name_cs == "block_ton":
+                    workBlock.load_cache(str(net), str(chain))
+                    logIt.notice("The initial build of the blocks cache on the "+str(net)+" network and the primary "+str(chain)+" has been completed.")
+                    chain.addAtomNotify(workBlock.insert_block_cache, net)
     else:
         logIt.notice("Cache explorer dissabled")
     sc = ServerCore()
