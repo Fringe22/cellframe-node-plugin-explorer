@@ -19,19 +19,34 @@ def load_cache(net_name, chain_name):
     cache.insert("count", str(count_events).encode("utf-8"))
     atoms = chain.getAtoms(count_events, 1, True)
     dags = []
-    for atom in atoms:
-        event = DAG.fromAtom(atom[0], atom[1])
-        dags.append(
-            {
-                'hash': str(event.hash),
-                'date': common.p_dateTimeToDict(event.created)
-            })
-        inf_dag = json.dumps(info(event, net))
-        print(inf_dag)
-        cache.insert(str(event.hash), inf_dag.encode('utf-8'))
+    if atoms is not None:
+        for atom in atoms:
+            event = DAG.fromAtom(atom[0], atom[1])
+            dags.append(
+                {
+                    'hash': str(event.hash),
+                    'date': common.p_dateTimeToDict(event.created)
+                })
+            inf_dag = json.dumps(info(event, net))
+            cache.insert(str(event.hash), inf_dag.encode('utf-8'))
     cache.insert("dags", json.dumps(dags).encode('utf-8'))
 
 
+def insert_dag_cache(atom, atom_size, net):
+    cache = cacher.Cacher("DAG"+"_"+str(net))
+    dag = DAG.fromAtom(atom, atom_size)
+    inf_dag = json.dumps(info(dag, net))
+    cache.insert(str(dag.event), inf_dag.encode('utf-8'))
+    dags = json.loads(cache.search('dags'))
+    dags.insert(0, 
+            {
+                'hash': str(dag.hash),
+                'date': common.p_dateTimeToDict(event.created)
+            }
+    )
+    cache.insert('count', str(len(dags)).encode('utf-8'))
+    dags = json.dumps(dags)
+    cache.insert('dags', dags.encode('utf-8'))
 
 def http_handler_dag_list_limited(args):
     val = is_valid_args(args, True)

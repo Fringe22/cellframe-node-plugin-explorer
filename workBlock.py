@@ -10,6 +10,7 @@ from DAP.Core import logIt
 import workDatum
 import json, math
 import cacher
+import workTx
 
 
 def load_cache(net_name, chain_name):
@@ -23,12 +24,25 @@ def load_cache(net_name, chain_name):
     cache.insert("count", str(count).encode("utf-8"))
     blocks = []
     atoms = chain.getAtoms(count, 1, True)
-    for atom in atoms:
-        bck = Block.fromAtom(atom[0], atom[1])
-        blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
-        inf_bck = info(bck, net)
-        cache.insert(str(bck.hash), str(inf_bck).encode('utf-8'))
+    if atoms is not None:
+        for atom in atoms:
+            bck = Block.fromAtom(atom[0], atom[1])
+            blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
+            inf_bck = info(bck, net)
+            cache.insert(str(bck.hash), str(inf_bck).encode('utf-8'))
     cache.insert("blocks", json.dumps(blocks).encode("utf-8"))
+
+
+def insert_block_cache(atom, atom_size, net):
+    cache = cacher.Cacher("Block_" + str(net))
+    block = Block.fromAtom(atom, atom_size)
+    cache.insert(str(block.hash), info(block, net).encode('utf-8'))
+    blocks = json.loads(cache.search('blocks'))
+    blocks.insert(0, {'hash': str(block.hash), 'date': p_dateTimeToDict(block.created)})
+    cache.insert('blocks', json.dumps(blocks).encode('utf-8'))
+    cache.insert('count', str(len(blocks)).encode('utf-8'))
+    workTx.insert_tx_cache(str(net))
+    pass
 
 
 def http_handler_block_list(args):
@@ -213,8 +227,11 @@ def info(block, chain_net):
     datums = block.datums
     p_datums = []
     logIt.debug("Reading datums")
-    for datum in datums:
-        p_datums.append(workDatum.parse(datum, chain_net))
+    if datums is not None:
+        for datum in datums:
+            p_datums.append(workDatum.parse(datum, chain_net))
+    else:
+        logIt.notice("Can't get datums from block: "+str(block.hash))
     obj = {
         'version': str(block.version),
         'cell_id': str(block.cellId),
