@@ -41,6 +41,7 @@ def insert_tx_cache(net_name):
             inf_tx = info(datums_tx[i], net, True, True, True, True, True)
             cache.insert(inf_tx['hash'], json.dumps(inf_tx).encode("utf-8"))
             txs.inseart(0, inf_tx)
+            count_tx += 1
         cache.insert("count", str(count_tx).encode("utf-8"))
         cache.insert("transactions", json.dumps(txs).encode("utf-8"))
 
