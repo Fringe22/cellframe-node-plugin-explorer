@@ -91,6 +91,7 @@ def list_tx(net, count, reverse, page=1, ):
     for datum_tx in datums_tx:
         obj_tx = info(datum_tx, chain_net, isToken=True)
         transactions.append(obj_tx)
+    print(transactions)
     txs = sorting(transactions, 'dateTime')
     if reverse == None:
         txs = txs
@@ -123,7 +124,7 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
                     }
         transaction = {
             'hash': filter(str(datum_tx.hash), '\u0000'),
-            'dateTime': p_dateTimeToDict(datum_tx.dateCreated)
+            'dateTime': str(int(round(datum_tx.dateCreated.timestamp())))
         }
         transaction["token"] = tx_token
         return transaction
@@ -167,14 +168,14 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
                 logIt.debug("Added item [tx_token]", "explorer")
             elif str(type(item)) == "<class 'CellFrame.ChainTxOutCond'>":
                 tx_out_cond = {
-                    'expires': p_dateTimeToDict(item.tsExpires),
+                    'expires': str(int(round(item.tsExpires.timestamp()))),
                     'value': item.value.coins,
                     'type': str(item.typeSubtype)
                 }
                 logIt.debug("Added item [tx_out_cond]", "explorer")
             elif str(type(item)) == "<class 'CellFrame.ChainTxOutCondSubTypeSrvStakeLock'>":
                 tx_out_cond_srvStakeLock = {
-                    'unlock': p_dateTimeToDict(item.timeUnlock),
+                    'unlock': str(int(round(item.timeUnlock.timestamp()))),
                     'value': item.value.coins,
                     'reivestPercent': str(item.reinvestPercent)
                 }
@@ -186,7 +187,7 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
                 logIt.debug("Added token from ledger", "explorer")
     transaction = {
         'hash': filter(str(datum_tx.hash), '\u0000'),
-        'dateTime': p_dateTimeToDict(datum_tx.dateCreated)
+        'dateTime': str(int(round(datum_tx.dateCreated.timestamp())))
     }
     if isIn is True:
         transaction['in'] = tx_in

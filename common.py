@@ -89,7 +89,12 @@ def getSignsDictInArr(signs, chain_net):
 
 
 def sorting(data, name_object_dateTime):
-    res = sorted(data, key=lambda x: (x[name_object_dateTime]['year'], x[name_object_dateTime]['month'], x[name_object_dateTime]['day'], x[name_object_dateTime]['time']), reverse=True)
+    print(data[0])
+    print(str(isinstance(data[0][name_object_dateTime], dict)))
+    if isinstance(data[0][name_object_dateTime], dict):
+        res = sorted(data, key=lambda x: (x[name_object_dateTime]['year'], x[name_object_dateTime]['month'], x[name_object_dateTime]['day'], x[name_object_dateTime]['time']), reverse=True)
+    else:
+        res = sorted(data, key=lambda x: x[name_object_dateTime], reverse=True)
     return res
 
 
