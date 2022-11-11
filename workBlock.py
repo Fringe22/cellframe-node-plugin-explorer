@@ -29,7 +29,7 @@ def load_cache(net_name, chain_name):
             bck = Block.fromAtom(atom[0], atom[1])
             blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
             inf_bck = info(bck, net)
-            cache.insert(str(bck.hash), str(inf_bck).encode('utf-8'))
+            cache.insert(str(bck.hash), json.dumps(inf_bck).encode('utf-8'))
     cache.insert("blocks", json.dumps(blocks).encode("utf-8"))
 
 
@@ -205,7 +205,7 @@ def get(net, chain_name, hash):
         if cache_enable == "true":
             cache = cacher.Cacher("Block_"+net)
             data = cache.search(hash)
-            return data.decode("utf-8")
+            return json.loads(data)
         else:
             chain_net = Net.byName(net)
             chain = chain_net.getChainByName(chain_name)
