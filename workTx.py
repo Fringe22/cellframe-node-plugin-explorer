@@ -70,7 +70,7 @@ def http_handler_list(args):
                 start = len(arr) - offset
                 tx_list = arr[start: len(arr)]
                 tx_list = reverse(tx_list)
-            return json.dumps({'transactions': tx_list})
+            return json.dumps({'transactions':{'transactions': tx_list}})
         else:
             if reverse is None:
                 tx_list = list_tx(net, int(count), None, int(page))
