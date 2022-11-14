@@ -75,6 +75,7 @@ def walletInfo(args):
         return json.dumps(res)
 
 
+nets = Net.getNets()
 hhttp = httpHandler()
 hhttp.add("w_addr", walletInfo)
 hhttp.add("dagListCount", workDag.http_handler_dag_list_count)
@@ -130,7 +131,6 @@ def init():
    """)
     if cache_enable == "true":
         logIt.notice("Start writing cache")
-        nets = Net.getNets()
         for net in nets:
             logIt.notice("Cache load for net: "+str(net))
             workTx.cache_load(str(net))

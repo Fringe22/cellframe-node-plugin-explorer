@@ -1,4 +1,5 @@
 from CellFrame.Chain import GlobalDB
+from DAP.Core import logIt
 
 
 class Cacher:
@@ -9,6 +10,7 @@ class Cacher:
 
     
     def insert(self, key, data):
+        logIt.debug("Added value with key:"+key+" in group: "+self.group, "explorer")
         GlobalDB.set(key, self.group, data)
         
 

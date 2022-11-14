@@ -36,6 +36,7 @@ def load_cache(net_name, chain_name):
 def insert_block_cache(atom, atom_size, net):
     cache = cacher.Cacher("Block_" + str(net))
     block = Block.fromAtom(atom, atom_size)
+    logIt.debug("Added new block in cache", "explorer")
     cache.insert(str(block.hash), info(block, net).encode('utf-8'))
     blocks = json.loads(cache.search('blocks'))
     blocks.insert(0, {'hash': str(block.hash), 'date': p_dateTimeToDict(block.created)})
