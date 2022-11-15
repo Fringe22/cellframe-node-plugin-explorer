@@ -66,8 +66,10 @@ def http_handler_dag_list_limited(args):
             count_in_arr = int(cache.search("count"))
             arr = json.loads(cache.search("dags"))
             offset = int(count) * int(page)
-            if int(page) == 1:
+            if int(page) < 2:
                 offset = 0
+            else:
+                offset = int(count) * (int(page) - 1)
             if reverse is None:
                 end = offset + int(count)
                 events = arr[offset: end]

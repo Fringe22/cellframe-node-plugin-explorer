@@ -65,8 +65,10 @@ def http_handler_block_list(args):
             cache = cacher.Cacher("Block_" + net)
             arr = json.loads(cache.search("blocks"))
             offset = int(count) * int(page)
-            if int(page) == 1:
+            if int(page) < 2:
                 offset = 0
+            else:
+                offset = int(count) * (int(page) - 1)
             if reverse is None:
                 end = offset + int(count)
                 blocks = arr[offset: end]
