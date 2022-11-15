@@ -61,7 +61,7 @@ def http_handler_list(args):
             cache = cacher.Cacher("Transactions_" + net)
             arr = json.loads(cache.search("transactions"))
             offset = int(count) * int(page)
-            if int(page) == 0:
+            if int(page) == 1:
                 offset = 0
             if reverse is None:
                 end = offset + int(count)

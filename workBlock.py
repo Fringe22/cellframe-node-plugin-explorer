@@ -20,7 +20,7 @@ def load_cache(net_name, chain_name):
     chain = net.getChainByName(chain_name)
     logIt.debug("Blocks get count")
     count = common.count_atom(net_name, chain_name)
-    logIt.debug("Blocks in main chain: " + str(count))
+    logIt.debug("Blocks in main chain: " + str(count), "explorer")
     cache.insert("count", str(count).encode("utf-8"))
     blocks = []
     atoms = chain.getAtoms(count, 1, True)
@@ -30,20 +30,22 @@ def load_cache(net_name, chain_name):
             blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
             inf_bck = info(bck, net)
             cache.insert(str(bck.hash), json.dumps(inf_bck).encode('utf-8'))
+    logIt.debug("Insert blocks with "+str(len(blocks))+" elements")
     cache.insert("blocks", json.dumps(blocks).encode("utf-8"))
+    logIt.debug("Reload cache chain "+chain_name+" net "+ net_name+" done", "explorer")
 
 
 def insert_block_cache(atom, atom_size, net):
     cache = cacher.Cacher("Block_" + str(net))
     block = Block.fromAtom(atom, atom_size)
     logIt.debug("Added new block in cache", "explorer")
-    cache.insert(str(block.hash), info(block, net).encode('utf-8'))
+    info_block = info(block, net)
+    cache.insert(str(block.hash), json.dumps(info_block).encode('utf-8'))
     blocks = json.loads(cache.search('blocks'))
     blocks.insert(0, {'hash': str(block.hash), 'date': p_dateTimeToDict(block.created)})
     cache.insert('blocks', json.dumps(blocks).encode('utf-8'))
     cache.insert('count', str(len(blocks)).encode('utf-8'))
     workTx.insert_tx_cache(str(net))
-    pass
 
 
 def http_handler_block_list(args):
@@ -63,7 +65,7 @@ def http_handler_block_list(args):
             cache = cacher.Cacher("Block_" + net)
             arr = json.loads(cache.search("blocks"))
             offset = int(count) * int(page)
-            if int(page) == 0:
+            if int(page) == 1:
                 offset = 0
             if reverse is None:
                 end = offset + int(count)

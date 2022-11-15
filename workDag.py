@@ -37,7 +37,7 @@ def insert_dag_cache(atom, atom_size, net):
     dag = DAG.fromAtom(atom, atom_size)
     inf_dag = json.dumps(info(dag, net))
     logIt.debug("Added dag in cache", "explorer")
-    cache.insert(str(dag.event), inf_dag.encode('utf-8'))
+    cache.insert(str(dag.event), json.dumps(inf_dag).encode('utf-8'))
     dags = json.loads(cache.search('dags'))
     dags.insert(0, 
             {
@@ -66,7 +66,7 @@ def http_handler_dag_list_limited(args):
             count_in_arr = int(cache.search("count"))
             arr = json.loads(cache.search("dags"))
             offset = int(count) * int(page)
-            if int(page) == 0:
+            if int(page) == 1:
                 offset = 0
             if reverse is None:
                 end = offset + int(count)
