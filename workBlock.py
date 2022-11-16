@@ -45,7 +45,6 @@ def insert_block_cache(atom, atom_size, net):
     blocks.insert(0, {'hash': str(block.hash), 'date': p_dateTimeToDict(block.created)})
     cache.insert('blocks', json.dumps(blocks).encode('utf-8'))
     cache.insert('count', str(len(blocks)).encode('utf-8'))
-    workTx.insert_tx_cache(str(net))
 
 
 def http_handler_block_list(args):

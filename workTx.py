@@ -27,23 +27,15 @@ def cache_load(net_name):
     cache.insert("transactions", json.dumps(transactions).encode("utf-8"))
 
 
-def insert_tx_cache(net_name):
-    cache = cacher.Cacher("Transactions_" + net_name)
-    net = Net.byName(net_name)
-    ledger = net.getLedger()
-    count_tx = ledger.countFromTo()
-    count_tx_cache = int(cache.search("count"))
-    if (count_tx_cache < count_tx):
-        delta = count_tx - count_tx_cache
-        datums_tx = ledger.getTransactions(delta, 1, True)
-        txs = json.load(cache.search("transactions"))
-        for i in range(delta, 0, -1):
-            inf_tx = info(datums_tx[i], net, True, True, True, True, True)
-            cache.insert(inf_tx['hash'], json.dumps(inf_tx).encode("utf-8"))
-            txs.inseart(0, inf_tx)
-            count_tx += 1
-        cache.insert("count", str(count_tx).encode("utf-8"))
-        cache.insert("transactions", json.dumps(txs).encode("utf-8"))
+def insert_tx_cache(ledger, tx, argv):
+    cache = cacher.Cacher("Transactions_" + str(argv))
+    txs = json.loads(cache.search("transactions"))
+    inf_tx = info(tx, argv, True, True, True, True, True)
+    txs.insert(0, inf_tx)
+    cache.insert(str(tx.hash), json.dumps(inf_tx).encode("utf-8"))
+    cache.insert("count", str(len(txs)).encode("utf-8"))
+    cache.insert("transactions", json.dumps(txs).encode("utf-8"))
+    logIt.debug("Insert information about new tx added in ledger to cache", "explorer")
 
 
 
