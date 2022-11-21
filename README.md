@@ -30,3 +30,13 @@ After you have made sure that the node is installed, you need to go through the 
 6. Restart the cellframe-node service.
 
 To check that the plugin has started and is working properly, you can contact it at http://'IP or DNS address of the node':'port node'/expl
+
+## Enabled cache explorer
+
+To launch the explorer cache, you need to create a section in the configuration file of the cellframe-node [explorer] and set the cache parameter to true.
+As a result, you should have the following entry in the cellframe-node configuration file.
+
+```
+[explorer]
+cache=true
+```
