@@ -24,6 +24,7 @@ def cache_load(net_name):
             inf_tx = info(tx, net, True, True, True, True, True)
             cache.insert(inf_tx['hash'], json.dumps(inf_tx).encode("utf-8"))
             transactions.append(inf_tx)
+    transactions = sorting(transactions, 'dateTime')
     cache.insert("transactions", json.dumps(transactions).encode("utf-8"))
 
 
@@ -34,6 +35,7 @@ def insert_tx_cache(ledger, tx, argv):
     txs.insert(0, inf_tx)
     cache.insert(str(tx.hash), json.dumps(inf_tx).encode("utf-8"))
     cache.insert("count", str(len(txs)).encode("utf-8"))
+    txs = sorting(txs, 'dateTime')
     cache.insert("transactions", json.dumps(txs).encode("utf-8"))
     logIt.debug("Insert information about new tx added in ledger to cache", "explorer")
 
