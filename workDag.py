@@ -241,7 +241,7 @@ def info(event, chain_net):
         'round_id': event.roundId,
         'cell_id': str(event.cellId),
         'chain_id': str(event.chainId),
-        'created': str(int(round(event.created.datetime()))),
+        'created': str(int(round(event.created.timestamp()))),
         'hashes': links_arr,
         'datum': datum_dict,
         'signs': signs_array
