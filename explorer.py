@@ -1,7 +1,9 @@
+import DAP
 from DAP.Core import AppContext, Math, logIt
 from DAP.Network import ServerCore, HttpSimple
 from CellFrame.Network import Net
 from CellFrame.Chain import ChainAddr, Mempool
+from CellFrame import AppCliServer
 import common
 import workDag
 import workTx
@@ -73,6 +75,7 @@ def walletInfo(args):
         return json.dumps(res)
 
 
+nets = Net.getNets()
 hhttp = httpHandler()
 hhttp.add("w_addr", walletInfo)
 hhttp.add("dagListCount", workDag.http_handler_dag_list_count)
@@ -89,7 +92,63 @@ hhttp.add("block", workBlock.http_handler_block)
 hhttp.add("extractTxBlock", workBlock.http_handler_extract_tx_from_block)
 
 
+def cache_reload(argv, indexStrReply):
+    if argv[1] == "reload":
+        subargv = argv[2:]
+        net = None
+        chain = None
+        en_tx = False
+        for i in range(0, len(subargv)):
+            if subargv[i] == "-net":
+                net = subargv[i + 1]
+            if subargv[i] == "-chain":
+                chain = subargv[i + 1]
+            if subargv[i] == "-txs":
+                en_tx = True
+
+        if en_tx == True:
+            workTx.cache_load(net)
+            AppCliServer.setReplyText("Cache transactions reload from net "+net, indexStrReply)
+        else:
+            if chain == "zerochain":
+                workDag.load_cache(net, "zerochain")
+            elif chain == "main":
+                workBlock.load_cache(net, "main")
+            else:
+                AppCliServer.setReplyText("You have entered an unsupported caching chain.", indexStrReply)
+                return
+            AppCliServer.setReplyText("Cache reload from net "+net+" chain "+chain, indexStrReply)
+    else:
+        AppCliServer.setReplyText("Action for command cache_explorer unknown", indexStrReply)
+
+
 def init():
+    cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
+    AppCliServer.cmdItemCreate("cache_explorer", cache_reload, "Work with cache explorer",
+   """
+    This function is needed to work with the explorer cache.
+        reload - reload cache additional options -net <net_name> -chain <chain_name> or -txs
+   """)
+    if cache_enable == "true":
+        logIt.notice("Start writing cache")
+        for net in nets:
+            logIt.notice("Cache load for net: "+str(net))
+            workTx.cache_load(str(net))
+            chains = net.chains
+            for chain in chains:
+                name_cs = chain.getCSName()
+                if name_cs == "dag_poa":
+                    workDag.load_cache(str(net), str(chain))
+                    logIt.notice("The initial build of the DAG events cache on the "+str(net)+" network and the "+str(chain)+" chain has been completed.")
+                    chain.addAtomNotify(workDag.insert_dag_cache, net)
+                elif name_cs == "block_ton":
+                    workBlock.load_cache(str(net), str(chain))
+                    logIt.notice("The initial build of the blocks cache on the "+str(net)+" network and the primary "+str(chain)+" has been completed.")
+                    chain.addAtomNotify(workBlock.insert_block_cache, net)
+            ledger = net.getLedger()
+            ledger.txAddNotify(workTx.insert_tx_cache, net)
+    else:
+        logIt.notice("Cache explorer dissabled")
     sc = ServerCore()
     AppContext.getServer(sc)
     HttpSimple.addProc(sc, "/expl", 96000, hhttp.processor)

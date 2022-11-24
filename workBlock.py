@@ -1,3 +1,5 @@
+import time
+import DAP
 import common
 import workTx
 from common import *
@@ -7,6 +9,42 @@ from CellFrame.Consensus import Block
 from DAP.Core import logIt
 import workDatum
 import json, math
+import cacher
+import workTx
+
+
+def load_cache(net_name, chain_name):
+    logIt.notice("Reload cachce main chain")
+    cache = cacher.Cacher("Block_" + net_name)
+    net = Net.byName(net_name)
+    chain = net.getChainByName(chain_name)
+    logIt.debug("Blocks get count")
+    count = common.count_atom(net_name, chain_name)
+    logIt.debug("Blocks in main chain: " + str(count), "explorer")
+    cache.insert("count", str(count).encode("utf-8"))
+    blocks = []
+    atoms = chain.getAtoms(count, 1, True)
+    if atoms is not None:
+        for atom in atoms:
+            bck = Block.fromAtom(atom[0], atom[1])
+            blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
+            inf_bck = info(bck, net)
+            cache.insert(str(bck.hash), json.dumps(inf_bck).encode('utf-8'))
+    logIt.debug("Insert blocks with "+str(len(blocks))+" elements")
+    cache.insert("blocks", json.dumps(blocks).encode("utf-8"))
+    logIt.debug("Reload cache chain "+chain_name+" net "+ net_name+" done", "explorer")
+
+
+def insert_block_cache(atom, atom_size, net):
+    cache = cacher.Cacher("Block_" + str(net))
+    block = Block.fromAtom(atom, atom_size)
+    logIt.debug("Added new block in cache", "explorer")
+    info_block = info(block, net)
+    cache.insert(str(block.hash), json.dumps(info_block).encode('utf-8'))
+    blocks = json.loads(cache.search('blocks'))
+    blocks.insert(0, {'hash': str(block.hash), 'date': p_dateTimeToDict(block.created)})
+    cache.insert('blocks', json.dumps(blocks).encode('utf-8'))
+    cache.insert('count', str(len(blocks)).encode('utf-8'))
 
 
 def http_handler_block_list(args):
@@ -21,11 +59,31 @@ def http_handler_block_list(args):
         page = args.get('page', 1)
         reverse = args.get('reverse', None)
         max_count = common.count_atom(net, chain)
-        if reverse is None:
-            res = json.dumps(list_block_offset(net, chain, int(count), int(page)))
+        cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
+        if cache_enable == "true":
+            cache = cacher.Cacher("Block_" + net)
+            arr = json.loads(cache.search("blocks"))
+            offset = int(count) * int(page)
+            if int(page) < 2:
+                offset = 0
+            else:
+                offset = int(count) * (int(page) - 1)
+            if reverse is None:
+                end = offset + int(count)
+                blocks = arr[offset: end]
+                res_obj = {'net': net, 'chain': chain, 'blocks': blocks}
+            else:
+                start = len(arr) - offset
+                blocks = arr[start: len(arr)]
+                blocks = reverse(blocks)
+                res_obj = {'net': net, 'chain': chain, 'blocks': blocks}
+            return json.dumps(res_obj)
         else:
-            res = json.dumps(list_block_offset_reverse(net, chain, int(count), int(page)))
-        return res
+            if reverse is None:
+                res = json.dumps(list_block_offset(net, chain, int(count), int(page)))
+            else:
+                res = json.dumps(list_block_offset_reverse(net, chain, int(count), int(page)))
+            return res
 
 
 def http_handler_block_list_count(args):
@@ -36,10 +94,16 @@ def http_handler_block_list_count(args):
     else:
         net = args.get('net')
         chain = args.get("chain")
+        cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
+        if cache_enable == "false":
+            count = common.count_atom(net, chain)
+        else:
+            cache = cacher.Cacher("Block_" + net)
+            count = int(cache.search('count'))
         return json.dumps({
             'net': net,
             'chain': chain,
-            'count': common.count_atom(net, chain)
+            'count': count
         })
 
 
@@ -135,19 +199,24 @@ def list_block_offset(net, chain_name, count, page, reverse = True):
         )
     blocks = sorting(blocks, 'date')
     res_obj = {'net': str(net), 'chain': chain_name, 'blocks': blocks}
-    print(len(res_obj['blocks']))
     return res_obj
 
 
 def get(net, chain_name, hash):
-    chain_net = Net.byName(net)
-    chain = chain_net.getChainByName(chain_name)
-    iter = chain.createAtomItem(False)
+    cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
     hashFast = HashFast.fromString(hash)
     if hashFast is not None:
-        ptr = chain.atomFindByHash(iter, hashFast)
-        bck = Block.fromAtom(ptr[0], ptr[1])
-        return info(bck, chain_net)
+        if cache_enable == "true":
+            cache = cacher.Cacher("Block_"+net)
+            data = cache.search(hash)
+            return json.loads(data)
+        else:
+            chain_net = Net.byName(net)
+            chain = chain_net.getChainByName(chain_name)
+            iter = chain.createAtomItem(False)
+            ptr = chain.atomFindByHash(iter, hashFast)
+            bck = Block.fromAtom(ptr[0], ptr[1])
+            return info(bck, chain_net)
     else:
         return {'code': 21, "msg": "The string is not in the correct hash format."}
 
@@ -157,11 +226,16 @@ def info(block, chain_net):
     meta_lnk = []
     for el in meta['links']:
         meta_lnk.append(str(el))
+    logIt.debug("Meta links ok")
     signs = getSignsDictInArr(block.signs, chain_net)
     datums = block.datums
     p_datums = []
-    for datum in datums:
-        p_datums.append(workDatum.parse(datum, chain_net))
+    logIt.debug("Reading datums")
+    if datums is not None:
+        for datum in datums:
+            p_datums.append(workDatum.parse(datum, chain_net))
+    else:
+        logIt.notice("Can't get datums from block: "+str(block.hash))
     obj = {
         'version': str(block.version),
         'cell_id': str(block.cellId),

@@ -69,7 +69,6 @@ def getSignsDictInArr(signs, chain_net):
     signs_array = []
     for sig in signs:
         type = sig.type
-        print(type)
         pkey_dict = {
             'type': "UNDEFINED",
             'size': 0

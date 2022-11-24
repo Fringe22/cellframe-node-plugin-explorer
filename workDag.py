@@ -1,3 +1,4 @@
+import DAP
 import common
 from workDatum import *
 import subprocess
@@ -7,7 +8,46 @@ from DAP.Crypto import HashFast
 from DAP.Core import logIt
 from CellFrame.Consensus import DAG
 import json, math
+import cacher
 
+
+def load_cache(net_name, chain_name):
+    cache = cacher.Cacher("DAG"+"_"+net_name)
+    net = Net.byName(net_name)
+    chain = net.getChainByName(chain_name)
+    count_events = common.count_atom(net_name, chain_name)
+    cache.insert("count", str(count_events).encode("utf-8"))
+    atoms = chain.getAtoms(count_events, 1, True)
+    dags = []
+    if atoms is not None:
+        for atom in atoms:
+            event = DAG.fromAtom(atom[0], atom[1])
+            dags.append(
+                {
+                    'hash': str(event.hash),
+                    'date': common.p_dateTimeToDict(event.created)
+                })
+            inf_dag = json.dumps(info(event, net))
+            cache.insert(str(event.hash), inf_dag.encode('utf-8'))
+    cache.insert("dags", json.dumps(dags).encode('utf-8'))
+
+
+def insert_dag_cache(atom, atom_size, net):
+    cache = cacher.Cacher("DAG"+"_"+str(net))
+    dag = DAG.fromAtom(atom, atom_size)
+    inf_dag = json.dumps(info(dag, net))
+    logIt.debug("Added dag in cache", "explorer")
+    cache.insert(str(dag.hash), json.dumps(inf_dag).encode('utf-8'))
+    dags = json.loads(cache.search('dags'))
+    dags.insert(0, 
+            {
+                'hash': str(dag.hash),
+                'date': common.p_dateTimeToDict(dag.created)
+            }
+    )
+    cache.insert('count', str(len(dags)).encode('utf-8'))
+    dags = json.dumps(dags)
+    cache.insert('dags', dags.encode('utf-8'))
 
 def http_handler_dag_list_limited(args):
     val = is_valid_args(args, True)
@@ -20,11 +60,32 @@ def http_handler_dag_list_limited(args):
         count = args.get('count', None)
         page = args.get('page', 1)
         reverse = args.get('reverse', None)
-        if reverse is None:
-            res = json.dumps(list_dag_offset(net, chain, int(count), int(page)))
+        cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
+        if cache_enable == "true":
+            cache = cacher.Cacher("DAG"+"_"+net)
+            count_in_arr = int(cache.search("count"))
+            arr = json.loads(cache.search("dags"))
+            offset = int(count) * int(page)
+            if int(page) < 2:
+                offset = 0
+            else:
+                offset = int(count) * (int(page) - 1)
+            if reverse is None:
+                end = offset + int(count)
+                events = arr[offset: end]
+                res_obj = {'net': net, 'chain': chain, 'events': events}
+            else:
+                start = len(arr) - offset
+                events = arr[start: len(arr)]
+                events = reverse(events)
+                res_obj = {'net': net, 'chain': chain, 'events': events}
+            return json.dumps(res_obj)
         else:
-            res = json.dumps(list_dag_offset_reverse(net, chain, int(count), int(page)))
-        return res
+            if reverse is None:
+                res = json.dumps(list_dag_offset(net, chain, int(count), int(page)))
+            else:
+                res = json.dumps(list_dag_offset_reverse(net, chain, int(count), int(page)))
+            return res
 
 
 def http_handler_dag_list_count(args):
@@ -35,11 +96,17 @@ def http_handler_dag_list_count(args):
     else:
         net = args.get('net')
         chain = args.get('chain')
+        cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
+        if cache_enable == "true":
+            cache = cacher.Cacher("DAG"+"_"+net)
+            count = int(cache.search('count'))
+        else:
+            count = common.count_atom(net, chain)
         return json.dumps(
             {
                 'net': net,
                 'chain': chain,
-                'count': common.count_atom(net, chain)
+                'count': count
             }
         )
 
@@ -53,8 +120,14 @@ def http_handler_dag_info(args):
         chain = args.get('chain', None)
         hash = args.get('hash', None)
         net = args.get('net', None)
-        data = get(net, chain, hash)
-        return json.dumps(data)
+        cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
+        if cache_enable == "true":
+            cache = cacher.Cacher("DAG"+"_"+net)
+            data = cache.search(hash)
+            return data.decode("utf-8")
+        else:
+            data = get(net, chain, hash)
+            return json.dumps(data)
 
 
 def list_dag(net, chain):
