@@ -8,6 +8,7 @@ import common
 import workDag
 import workTx
 import workBlock
+import workWallet
 import json
 
 
@@ -48,36 +49,10 @@ class httpHandler:
 #     return [xs[part_len*k:part_len*(k+1)] for k in range(parts)]
 
 
-def walletInfo(args):
-    val = common.is_valid_args(args, False, False, True)
-    if val[0] is False:
-        res = json.dumps(val[1])
-    else:
-        # ret_str = json.dumps(process_walletInfo(addr))
-        addr = ChainAddr.fromStr(args.get('addr'))
-        if addr is None:
-            return json.dumps({
-                "error": {
-                    "code": 24,
-                    "msg": "Failed to get node address from "+str(args.get('addr'))+" string representation."
-                }
-            })
-        net_id = addr.getNetId()
-        chain_net = Net.byId(net_id)
-        ledger = chain_net.getLedger()
-        tokens = ledger.addrGetTokenTickerAllFast(addr)
-        arr_tokens = []
-        if len(tokens) > 0:
-            for token in tokens:
-                balance = ledger.calcBalance(addr, token)
-                arr_tokens.append({'token':token, 'coins': balance.coins, 'datoshi':str(balance)})
-        res = {'addr': str(addr), "net": chain_net.getName(), "balance": arr_tokens}
-        return json.dumps(res)
-
-
 nets = Net.getNets()
 hhttp = httpHandler()
-hhttp.add("w_addr", walletInfo)
+hhttp.add("w_addr", workWallet.walletInfo)
+hhttp.add("w_history", workWallet.walletTxsInfo)
 hhttp.add("dagListCount", workDag.http_handler_dag_list_count)
 hhttp.add("dagListLimited", workDag.http_handler_dag_list_limited)
 hhttp.add("dag", workDag.http_handler_dag_info)
