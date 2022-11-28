@@ -70,49 +70,45 @@ def walletTxsInfo(args):
                 tx_hash = tx.hash
                 type_tx = "UNKNOWN"
                 in_tx = find_tx_item(tx, TxIn) 
+                addr_from = None
+                addr_to = None
+                value = "0.0"
+                fee = "0.0"
+                ticker = None
+                out_tx = find_tx_item(tx, TxOut)
                 if in_tx[0].prevHash.isBlank():
-                    out_tx = find_tx_item(tx, TxOut)
                     if str(out_tx[0].addr) == str(addr):
                         type_tx = "INPUT"
-                        ticker_tx = None
                         emi_tx = find_tx_item(tx, TxToken)
-                        if len(emi_tx) > 0:
-                            type_tx = "EMISSION"
-                            ticker_tx = emi_tx[0].ticker
-                        else:
-                            ticker_tx = ledger.txGetTokenTickerByHash(tx.hash)
+                        type_tx = "EMISSION"
+                        ticker = emi_tx[0].ticker
                         value = out_tx[0].value.coins
-                        stake = find_tx_item(tx, TxOutCondSubtypeSrvStakeLock)
-                        if len(stake) > 0:
-                            type_tx = "STAKE"
-                            value = stake[0].value.coins
-                        transactions.append({
-                            'type': type_tx,
-                            'hash': str(tx.hash),
-                            'value': value
-                            })
                 else:
                     prev_tx = ledger.txFindByHash(tx.hash)
                     prev_out_tx = find_tx_item(tx, TxOut)
-                    print(prev_out_tx)
+                    out_tx = find_tx_item(tx, TxOut)
                     if len(prev_out_tx) > 0:
                         if str(prev_out_tx[0].addr) == str(addr):
                             type_tx = "OUTPUT"
                             out_tx = find_tx_item(tx, TxOut)
                             if len(out_tx) > 0:
-                                transactions.append({
-                                    'type': type_tx,
-                                    'hash': str(tx.hash),
-                                    'value': out_tx[0].value.coins
-                                })
-#                sig_tx = find_tx_item(tx, TxSig)
-#                sign = sig_tx[0].sign
-#                sign_addr = sign.getAddr(chain_net)
-#                if sign_addr == addr:
-#                    transactions.append({
-#                        'type': 'OUT',
-#                        'hash': str(tx.hash)
-#                    })
+                                value = out_tx[0].value.coins
+                                tx_to = str(out_tx[0].addr)
+                            stake_tx = find_tx_item(tx, TxOutCondSubtypeSrvStakeLock)
+                            if len(stake_tx) > 0:
+                                type_tx = "STAKE"
+                                value = stake_tx[0].value.coins
+                    if len(out_tx) > 0:
+                        if str(out_tx[0].addr) == str(addr):
+                            tx_type = "INPUT"
+                            value = out_tx[0].value.coins
+                if type_tx != "UNKNOWN":
+                    transactions.append({
+                        'type': type_tx,
+                        'created': common.p_dateTimeToDict(tx.dateCreated),
+                        'hash': str(tx.hash),
+                        'value': value
+                    })
         res = {'addr': str(addr), "net": chain_net.getName(), 'transactions': transactions}
         return json.dumps(res)
 
