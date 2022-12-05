@@ -132,7 +132,7 @@ def walletTxsInfo(args):
                 if type_tx != "UNKNOWN":
                     transactions.append({
                         'type': type_tx,
-                        'created': common.p_dateTimeToDict(tx.dateCreated),
+                        'created': str(int(round(tx.dateCreated.timestamp()))),
                         'hash': str(tx.hash),
                         'value': value,
                         'from': addr_from,
