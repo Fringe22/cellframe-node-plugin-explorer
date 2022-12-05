@@ -80,7 +80,7 @@ def walletTxsInfo(args):
                 type_tx = "UNKNOWN"
                 in_tx = find_tx_item(tx, TxIn)
                 if len(in_tx) == 0:
-                    break
+                    continue
                 addr_from = None
                 addr_to = None
                 value = "0.0"
