@@ -1,6 +1,6 @@
 import DAP
 from DAP.Core import AppContext, Math, logIt
-from DAP.Network import ServerCore, HttpSimple
+from DAP.Network import IO, HttpSimple
 from CellFrame.Network import Net
 from CellFrame.Chain import ChainAddr, Mempool
 from CellFrame import AppCliServer
@@ -149,7 +149,7 @@ def init():
             ledger.txAddNotify(workTx.insert_tx_cache, net)
     else:
         logIt.notice("Cache explorer dissabled")
-    sc = ServerCore()
+    sc = IO()
     AppContext.getServer(sc)
     HttpSimple.addProc(sc, "/expl", 96000, hhttp.processor)
     return 0
