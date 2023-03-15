@@ -21,7 +21,7 @@ def load_cache(net_name, chain_name):
     dags = []
     if atoms is not None:
         for atom in atoms:
-            event = DAG.fromAtom(atom[0], atom[1])
+            event = DAG.fromAtom(atom)
             dags.append(
                 {
                     'hash': str(event.hash),
@@ -32,9 +32,9 @@ def load_cache(net_name, chain_name):
     cache.insert("dags", json.dumps(dags).encode('utf-8'))
 
 
-def insert_dag_cache(atom, atom_size, net):
+def insert_dag_cache(atom, net):
     cache = cacher.Cacher("DAG"+"_"+str(net))
-    dag = DAG.fromAtom(atom, atom_size)
+    dag = DAG.fromAtom(atom)
     inf_dag = json.dumps(info(dag, net))
     logIt.debug("Added dag in cache", "explorer")
     cache.insert(str(dag.hash), json.dumps(inf_dag).encode('utf-8'))
@@ -183,7 +183,7 @@ def list_dag_offset(net, chain_name, count, page, reverse = True):
         }
     events = []
     for atom in atoms:
-        event = DAG.fromAtom(atom[0], atom[1])
+        event = DAG.fromAtom(atom)
         events.append(
             {
                 'hash': str(event.hash),
