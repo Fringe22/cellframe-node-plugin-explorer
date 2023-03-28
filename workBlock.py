@@ -26,7 +26,7 @@ def load_cache(net_name, chain_name):
     atoms = chain.getAtoms(count, 1, True)
     if atoms is not None:
         for atom in atoms:
-            bck = Block.fromAtom(atom[0], atom[1])
+            bck = Block.fromAtom(atom)
             blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
             inf_bck = info(bck, net)
             cache.insert(str(bck.hash), json.dumps(inf_bck).encode('utf-8'))
@@ -37,7 +37,7 @@ def load_cache(net_name, chain_name):
 
 def insert_block_cache(atom, atom_size, net):
     cache = cacher.Cacher("Block_" + str(net))
-    block = Block.fromAtom(atom, atom_size)
+    block = Block.fromAtom(atom)
     logIt.debug("Added new block in cache", "explorer")
     info_block = info(block, net)
     cache.insert(str(block.hash), json.dumps(info_block).encode('utf-8'))
@@ -146,7 +146,7 @@ def list_block(net, chain_name):
     blocks = []
     if ptr is not None:
         while ptr[0] is not None:
-            bck = Block.fromAtom(ptr[0], ptr[1])
+            bck = Block.fromAtom(ptr[0])
             blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
             ptr = chain.atomIterGetNext(iter)
         return {"blocks": blocks}
@@ -190,7 +190,7 @@ def list_block_offset(net, chain_name, count, page, reverse = True):
         }
     blocks = []
     for atom in atoms:
-        block = Block.fromAtom(atom[0], atom[1])
+        block = Block.fromAtom(atom)
         blocks.append(
             {
                 'hash': str(block.hash),
@@ -215,7 +215,7 @@ def get(net, chain_name, hash):
             chain = chain_net.getChainByName(chain_name)
             iter = chain.createAtomItem(False)
             ptr = chain.atomFindByHash(iter, hashFast)
-            bck = Block.fromAtom(ptr[0], ptr[1])
+            bck = Block.fromAtom(ptr[0])
             return info(bck, chain_net)
     else:
         return {'code': 21, "msg": "The string is not in the correct hash format."}
@@ -264,7 +264,7 @@ def extractTX(net, chain_name, block_hash, tx_hash):
     if hashFast is not None:
         ptr = chain.atomFindByHash(iter, hashFast)
         if ptr[0] is not None or ptr[1] != 0:
-            bck = Block.fromAtom(ptr[0], ptr[1])
+            bck = Block.fromAtom(ptr[0])
             tx_hf = HashFast.fromString(tx_hash)
             if tx_hf is None:
                 return {'code': 21, "msg": "The string is not in the correct hash format."}
