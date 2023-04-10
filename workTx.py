@@ -67,10 +67,17 @@ def http_handler_list(args):
                 end = offset + int(count)
                 tx_list = arr[offset: end]
             else:
+                logIt.debug("E0")
                 start = len(arr) - offset
+                logIt.debug("E1")
                 tx_list = arr[start: len(arr)]
+                logIt.debug("E2")
                 tx_list = reverse(tx_list)
-            return json.dumps({'transactions':{'transactions': tx_list}})
+                logIt.debug("E3")
+            logIt.debug(str(tx_list))
+            result = json.dumps({'transactions':{'transactions': tx_list}})
+            logIt.debug("Output result: "+str(result))
+            return result
         else:
             if reverse is None:
                 tx_list = list_tx(net, int(count), None, int(page))
