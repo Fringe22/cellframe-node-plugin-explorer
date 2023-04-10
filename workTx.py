@@ -42,6 +42,7 @@ def insert_tx_cache(ledger, tx, argv):
 
 
 def http_handler_list(args):
+    logIt.debug("Handling tx list")
     net = args.get('net', None)
     count = args.get('count', None)
     page = args.get('page', 1)
@@ -50,15 +51,18 @@ def http_handler_list(args):
         return "{\"error\":{\"code\":15, \"msg\":\"A request to increase the limited number of transactions must " \
                   "take into account the number of parameters that sets the number of transactions displayed.\"}}"
     else:
+        logIt.debug("Getting configuration explorer")
         cache_enable = DAP.configGetItemDefault("explorer", "cache", "false")
         if cache_enable == "true":
             cache = cacher.Cacher("Transactions_" + net)
+            logIt.debug("Get list transactions from gdb")
             arr = json.loads(cache.search("transactions"))
             offset = int(count) * int(page)
             if int(page) < 2:
                 offset = 0
             else:
                 offset = int(count) * (int(page) - 1)
+            logIt.debug("Processing the resulting array of "+str(len(arr))+" elements. "+count+" elements selected from it with an offset of "+str(offset)+" elements.")
             if reverse is None:
                 end = offset + int(count)
                 tx_list = arr[offset: end]
