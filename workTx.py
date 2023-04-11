@@ -75,7 +75,9 @@ def http_handler_list(args):
                 tx_list = reverse(tx_list)
                 logIt.debug("E3")
             logIt.debug(str(tx_list))
-            result = json.dumps({'transactions':{'transactions': tx_list}})
+            dict_list = {'transactions':{'transactions': tx_list}}
+            logIt.debug(str(dict_list))
+            result = json.dumps(dict_list)
             logIt.debug("Output result: "+str(result))
             return result
         else:
