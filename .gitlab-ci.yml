@@ -1,32 +1,21 @@
-plugin_explorer_update:
+plugin_develop_update:
   rules:
-    - if: $CI_COMMIT_REF_NAME == "old-master" 
+    - if: $CI_COMMIT_REF_NAME == "develop" 
   script:
   - cd /home/gitlab-runner/playbooks/sites_deploy/
   - ansible-playbook plugin_explorer_update.yml
   variables:
-    host_deploy: explorer-subzero
+    host_deploy: explorer_develop
   tags:
     - plugin-explorer
 
-plugin_mileena_update:
-  rules:
-    - if: $CI_COMMIT_REF_NAME == "release-1.1" 
-  script:
-  - cd /home/gitlab-runner/playbooks/sites_deploy/
-  - ansible-playbook plugin_explorer_update.yml
-  variables:
-    host_deploy: explorer-mileena
-  tags:
-    - plugin-explorer
-
-plugin_scorpion_update:
+plugin_master_update:
   rules:
     - if: $CI_COMMIT_REF_NAME == "master" 
   script:
   - cd /home/gitlab-runner/playbooks/sites_deploy/
   - ansible-playbook plugin_explorer_update.yml
   variables:
-    host_deploy: explorer-scorpion
+    host_deploy: explorer_master
   tags:
     - plugin-explorer
