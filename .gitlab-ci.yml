@@ -1,1 +1,21 @@
+plugin_develop_update:
+  rules:
+    - if: $CI_COMMIT_REF_NAME == "develop" 
+  script:
+  - cd /home/gitlab-runner/playbooks/sites_deploy/
+  - ansible-playbook plugin_explorer_update.yml
+  variables:
+    host_deploy: explorer_develop
+  tags:
+    - plugin-explorer
 
+plugin_master_update:
+  rules:
+    - if: $CI_COMMIT_REF_NAME == "master" 
+  script:
+  - cd /home/gitlab-runner/playbooks/sites_deploy/
+  - ansible-playbook plugin_explorer_update.yml
+  variables:
+    host_deploy: explorer_master
+  tags:
+    - plugin-explorer
