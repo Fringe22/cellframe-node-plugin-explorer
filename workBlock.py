@@ -35,7 +35,8 @@ def load_cache(net_name, chain_name):
     logIt.debug("Reload cache chain "+chain_name+" net "+ net_name+" done", "explorer")
 
 
-def insert_block_cache(atom, atom_size, net):
+# def insert_block_cache(atom, atom_size, net):
+def insert_block_cache(atom, net):
     cache = cacher.Cacher("Block_" + str(net))
     block = Block.fromAtom(atom)
     logIt.debug("Added new block in cache", "explorer")
@@ -74,8 +75,9 @@ def http_handler_block_list(args):
                 res_obj = {'net': net, 'chain': chain, 'blocks': blocks}
             else:
                 start = len(arr) - offset
-                blocks = arr[start: len(arr)]
-                blocks = reverse(blocks)
+                if int(page) < 2:
+                    start = len(arr) - int(count)
+                blocks = arr[start: len(arr)][::-1]
                 res_obj = {'net': net, 'chain': chain, 'blocks': blocks}
             return json.dumps(res_obj)
         else:

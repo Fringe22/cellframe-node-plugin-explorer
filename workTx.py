@@ -6,7 +6,8 @@ from DAP.Crypto import HashFast
 from CellFrame.Consensus import Block, DAG
 from CellFrame.Chain import Mempool
 import workDatum
-import json, math
+import math
+import json
 import cacher
 
 
@@ -64,9 +65,11 @@ def http_handler_list(args):
                 tx_list = arr[offset: end]
             else:
                 start = len(arr) - offset
-                tx_list = arr[start: len(arr)]
-                tx_list = reverse(tx_list)
-            return json.dumps({'transactions':{'transactions': tx_list}})
+                if int(page) < 2:
+                    start = len(arr) - int(count)
+                tx_list = arr[start: len(arr)][::-1]
+
+            return json.dumps({'transactions': tx_list})
         else:
             if reverse is None:
                 tx_list = list_tx(net, int(count), None, int(page))
@@ -74,6 +77,7 @@ def http_handler_list(args):
                 tx_list = list_tx(net, int(count), True, int(page))
             ret_str = json.dumps({'transactions': tx_list})
             return ret_str
+
 
 
 def http_handler_list_count(args):

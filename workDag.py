@@ -9,10 +9,10 @@ from DAP.Core import logIt
 from CellFrame.Consensus import DAG
 import json, math
 import cacher
-
+import orjson
 
 def load_cache(net_name, chain_name):
-    cache = cacher.Cacher("DAG"+"_"+net_name)
+    cache = cacher.Cacher("DAG" + "_" + net_name)
     net = Net.byName(net_name)
     chain = net.getChainByName(chain_name)
     count_events = common.count_atom(net_name, chain_name)
@@ -27,18 +27,19 @@ def load_cache(net_name, chain_name):
                     'hash': str(event.hash),
                     'date': common.p_dateTimeToDict(event.created)
                 })
-            inf_dag = json.dumps(info(event, net))
-            cache.insert(str(event.hash), inf_dag.encode('utf-8'))
-    cache.insert("dags", json.dumps(dags).encode('utf-8'))
+            inf_dag = orjson.dumps(info(event, net))
+            cache.insert(str(event.hash), inf_dag)
+    cache.insert("dags", orjson.dumps(dags))
 
 
 def insert_dag_cache(atom, net):
     cache = cacher.Cacher("DAG"+"_"+str(net))
     dag = DAG.fromAtom(atom)
-    inf_dag = json.dumps(info(dag, net))
-    logIt.debug("Added dag in cache", "explorer")
-    cache.insert(str(dag.hash), json.dumps(inf_dag).encode('utf-8'))
-    dags = json.loads(cache.search('dags'))
+    inf_dag = orjson.dumps(info(dag, net))
+    inf_dag_str = inf_dag.decode('utf-8')
+    inf_dag_dict = orjson.loads(inf_dag_str)  
+    cache.insert(str(dag.hash), orjson.dumps(inf_dag_dict)) 
+    dags = orjson.loads(cache.search('dags'))
     dags.insert(0, 
             {
                 'hash': str(dag.hash),
@@ -46,13 +47,14 @@ def insert_dag_cache(atom, net):
             }
     )
     cache.insert('count', str(len(dags)).encode('utf-8'))
-    dags = json.dumps(dags)
-    cache.insert('dags', dags.encode('utf-8'))
+    dags = orjson.dumps(dags)
+    cache.insert('dags', dags)
+    logIt.debug("Finish", "explorer")
 
 def http_handler_dag_list_limited(args):
     val = is_valid_args(args, True)
     if val[0] is False:
-        ret_str = json.dumps(val[1])
+        ret_str = orjson.dumps(val[1]).decode('utf-8')
         return ret_str
     else:
         net = args.get('net')
@@ -64,7 +66,7 @@ def http_handler_dag_list_limited(args):
         if cache_enable == "true":
             cache = cacher.Cacher("DAG"+"_"+net)
             count_in_arr = int(cache.search("count"))
-            arr = json.loads(cache.search("dags"))
+            arr = orjson.loads(cache.search("dags"))
             offset = int(count) * int(page)
             if int(page) < 2:
                 offset = 0
@@ -76,15 +78,16 @@ def http_handler_dag_list_limited(args):
                 res_obj = {'net': net, 'chain': chain, 'events': events}
             else:
                 start = len(arr) - offset
-                events = arr[start: len(arr)]
-                events = reverse(events)
+                if int(page) < 2:
+                    start = len(arr) - int(count)
+                events = arr[start: len(arr)][::-1]
                 res_obj = {'net': net, 'chain': chain, 'events': events}
-            return json.dumps(res_obj)
+            return orjson.dumps(res_obj).decode('utf-8')
         else:
             if reverse is None:
-                res = json.dumps(list_dag_offset(net, chain, int(count), int(page)))
+                res = orjson.dumps(list_dag_offset(net, chain, int(count), int(page))).decode('utf-8')
             else:
-                res = json.dumps(list_dag_offset_reverse(net, chain, int(count), int(page)))
+                res = orjson.dumps(list_dag_offset_reverse(net, chain, int(count), int(page))).decode('utf-8')
             return res
 
 

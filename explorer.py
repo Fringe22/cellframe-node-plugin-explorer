@@ -65,12 +65,12 @@ def walletInfo(args):
         net_id = addr.getNetId()
         chain_net = Net.byId(net_id)
         ledger = chain_net.getLedger()
-        tokens = ledger.addrGetTokenTickerAllFast(addr)
+        tokens = ledger.addrGetTokenTickerAll(addr)
         arr_tokens = []
         if len(tokens) > 0:
             for token in tokens:
                 balance = ledger.calcBalance(addr, token)
-                arr_tokens.append({'token':token, 'coins': balance.coins, 'datoshi':str(balance)})
+                arr_tokens.append({'token':token, 'coins': balance.coins, 'datoshi':str(balance)})        
         res = {'addr': str(addr), "net": chain_net.getName(), "balance": arr_tokens}
         return json.dumps(res)
 
@@ -137,14 +137,19 @@ def init():
             chains = net.chains
             for chain in chains:
                 name_cs = chain.getCSName()
+                logIt.notice("name_cs {}", format(str(name_cs)))
                 if name_cs == "dag_poa":
                     workDag.load_cache(str(net), str(chain))
                     logIt.notice("The initial build of the DAG events cache on the "+str(net)+" network and the "+str(chain)+" chain has been completed.")
                     chain.addAtomNotify(workDag.insert_dag_cache, net)
-                elif name_cs == "block_ton":
+                # elif name_cs == "block_ton":
+                #     workBlock.load_cache(str(net), str(chain))
+                #     logIt.notice("The initial build of the blocks cache on the "+str(net)+" network and the primary "+str(chain)+" has been completed.")
+                #     chain.addAtomNotify(workBlock.insert_block_cache, net)
+                elif name_cs == "esbocs":
                     workBlock.load_cache(str(net), str(chain))
                     logIt.notice("The initial build of the blocks cache on the "+str(net)+" network and the primary "+str(chain)+" has been completed.")
-                    chain.addAtomNotify(workBlock.insert_block_cache, net)
+                    chain.addAtomNotify(workBlock.insert_block_cache, net)    
             ledger = net.getLedger()
             ledger.txAddNotify(workTx.insert_tx_cache, net)
     else:
