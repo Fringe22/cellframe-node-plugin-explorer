@@ -142,10 +142,10 @@ def init():
                     workDag.load_cache(str(net), str(chain))
                     logIt.notice("The initial build of the DAG events cache on the "+str(net)+" network and the "+str(chain)+" chain has been completed.")
                     chain.addAtomNotify(workDag.insert_dag_cache, net)
-                # elif name_cs == "block_ton":
-                #     workBlock.load_cache(str(net), str(chain))
-                #     logIt.notice("The initial build of the blocks cache on the "+str(net)+" network and the primary "+str(chain)+" has been completed.")
-                #     chain.addAtomNotify(workBlock.insert_block_cache, net)
+                elif name_cs == "block_ton":
+                    workBlock.load_cache(str(net), str(chain))
+                    logIt.notice("The initial build of the blocks cache on the "+str(net)+" network and the primary "+str(chain)+" has been completed.")
+                    chain.addAtomNotify(workBlock.insert_block_cache, net)
                 elif name_cs == "esbocs":
                     workBlock.load_cache(str(net), str(chain))
                     logIt.notice("The initial build of the blocks cache on the "+str(net)+" network and the primary "+str(chain)+" has been completed.")
