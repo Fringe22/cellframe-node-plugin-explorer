@@ -170,7 +170,7 @@ def list_tx(net, count, reverse, page=1, ):
 
 
 def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSign = False, isOutCond = False,):
-    logIt.debug("Start geading info about tx: " + str(datum_tx.hash), "explorer")
+    logIt.notice("Start geading info about tx: " + str(datum_tx.hash), "explorer")
     ledger = chain_net.getLedger()
     logIt.debug("Get Ledger ... [ok]", "explorer")
     if (isToken is True and 
@@ -180,6 +180,8 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
        isOutCond is False):
         ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
         if ticker is not None:
+            logIt.notice("TX TICKER FROM LEDGER")
+            logIt.notice("TYPE: "+str(type(ticker))+"Value: " + ticker)
             tx_token = {
                 'ticker': ticker
             }
@@ -187,8 +189,14 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
             items = datum_tx.getItems()
             for item in items:
                 if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
+                    logIt.notice("TX TICKER FROM TX TOKEN")
                     tx_token = {
                         'ticker': item.ticker
+                    }
+                if str(type(item)) == "<class 'CellFrame.ChainTxOutExt'>":
+                    logIt.notice("TX TICKER FROM OUT EXT")
+                    tx_token = {
+                        'ticker': item.token
                     }
         transaction = {
             'hash': filter(str(datum_tx.hash), '\u0000'),
@@ -206,6 +214,7 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
         tx_token = None
         tx_out_cond = None
         tx_out_cond_srvStakeLock = None
+        tx_out_ext = []
         for item in items:
             logIt.debug("Type str: "+str(type(item)), "explorer")
             if str(type(item)) == "<class 'CellFrame.ChainTxIn'>":
@@ -214,6 +223,13 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
             elif str(type(item)) == "<class 'CellFrame.ChainTxOut'>":
                 tx_out.append({'addr': str(item.addr), 'value': item.value.coins})
                 logIt.debug("Added item [tx_out]", "explorer")
+            elif str(type(item)) == "<class 'CellFrame.ChainTxOutExt'>":
+                tx_out_ext.append({
+                    'addr': str(item.addr),
+                    'token': str(item.token),
+                    'value': item.value.coins
+                })
+                logIt.debug("Added item [tx_out_ext]", "explorer")
             elif str(type(item)) == "<class 'CellFrame.ChainTxSig'>":
                 sign = item.sign
                 sig_size = item.sigSize
@@ -261,6 +277,8 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
         transaction['in'] = tx_in
     if isOut is True:
         transaction['out'] = tx_out
+        if tx_out_ext is not None:
+            transaction["out_ext"] = tx_out_ext
     if isOutCond is True:
         transaction['out_cond'] = tx_out_cond
     if isSign is True:
