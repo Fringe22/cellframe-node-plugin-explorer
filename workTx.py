@@ -170,7 +170,7 @@ def list_tx(net, count, reverse, page=1, ):
 
 
 def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSign = False, isOutCond = False,):
-    logIt.notice("Start geading info about tx: " + str(datum_tx.hash), "explorer")
+    logIt.debug("Start geading info about tx: " + str(datum_tx.hash), "explorer")
     ledger = chain_net.getLedger()
     logIt.debug("Get Ledger ... [ok]", "explorer")
     if (isToken is True and 
@@ -180,8 +180,6 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
        isOutCond is False):
         ticker = ledger.txGetTokenTickerByHash(datum_tx.hash)
         if ticker is not None:
-            logIt.notice("TX TICKER FROM LEDGER")
-            logIt.notice("TYPE: "+str(type(ticker))+"Value: " + ticker)
             tx_token = {
                 'ticker': ticker
             }
@@ -189,12 +187,10 @@ def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSi
             items = datum_tx.getItems()
             for item in items:
                 if str(type(item)) == "<class 'CellFrame.ChainTxToken'>":
-                    logIt.notice("TX TICKER FROM TX TOKEN")
                     tx_token = {
                         'ticker': item.ticker
                     }
                 if str(type(item)) == "<class 'CellFrame.ChainTxOutExt'>":
-                    logIt.notice("TX TICKER FROM OUT EXT")
                     tx_token = {
                         'ticker': item.token
                     }
