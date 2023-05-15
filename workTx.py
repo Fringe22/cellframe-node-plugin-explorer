@@ -105,6 +105,13 @@ def http_handler_tx(args):
         if cache_enable == "true":
             cache = cacher.Cacher("Transactions_"+net)
             data = cache.search(hash)
+            if data is None:
+                return json.dumps({
+                    'error': {
+                        'code':31,
+                        'msg': "Can't find transaction with hash: "+hash
+                    }
+                })
             return data.decode("utf-8")
         else:
             return json.dumps(get(net, hash))
