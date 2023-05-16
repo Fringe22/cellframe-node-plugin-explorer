@@ -194,7 +194,7 @@ def list_block_offset(net, chain_name, count, page, reverse = True):
         blocks.append(
             {
                 'hash': str(block.hash),
-                'date': int(round((block.created.timestamp())))
+                'date': str(int(round((block.created.timestamp()))))
             }
         )
     blocks = sorting(blocks, 'date')
