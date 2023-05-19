@@ -156,5 +156,6 @@ def init():
         logIt.notice("Cache explorer dissabled")
     sc = IO()
     AppContext.getServer(sc)
-    HttpSimple.addProc(sc, "/expl", 96000, hhttp.processor)
+    HttpSimple.addProc(sc, "/expl", 10*1024*1024, hhttp.processor)
     return 0
+
