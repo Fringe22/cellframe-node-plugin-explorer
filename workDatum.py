@@ -56,7 +56,7 @@ def parse(datum, chain_net):
     datum_dict = {
         'size': datum.getSize(),
         'version': datum.versionStr,
-        'created': p_dateTimeToDict(datum.tsCreated),
+        'created': str(int(round(datum.tsCreated.timestamp()))),
         'type': datum.getTypeStr(),
         'data': inf_datum_data
     }

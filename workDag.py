@@ -190,7 +190,7 @@ def list_dag_offset(net, chain_name, count, page, reverse = True):
         events.append(
             {
                 'hash': str(event.hash),
-                'date': common.p_dateTimeToDict(event.created)
+                'date': str(int(round(event.created.timestamp())))
             }
         )
     events = sorting(events, 'date')
@@ -244,7 +244,7 @@ def info(event, chain_net):
         'round_id': event.roundId,
         'cell_id': str(event.cellId),
         'chain_id': str(event.chainId),
-        'created': p_dateTimeToDict(event.created),
+        'created': str(int(round(event.created.timestamp()))),
         'hashes': links_arr,
         'datum': datum_dict,
         'signs': signs_array

@@ -149,7 +149,7 @@ def list_block(net, chain_name):
     if ptr is not None:
         while ptr[0] is not None:
             bck = Block.fromAtom(ptr[0])
-            blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
+            blocks.append({'hash': str(bck.hash), 'date': int(round(bck.created.timestamp()))})
             ptr = chain.atomIterGetNext(iter)
         return {"blocks": blocks}
     else:
@@ -196,7 +196,7 @@ def list_block_offset(net, chain_name, count, page, reverse = True):
         blocks.append(
             {
                 'hash': str(block.hash),
-                'date': common.p_dateTimeToDict(block.created)
+                'date': str(int(round((block.created.timestamp()))))
             }
         )
     blocks = sorting(blocks, 'date')
@@ -242,7 +242,7 @@ def info(block, chain_net):
         'version': str(block.version),
         'cell_id': str(block.cellId),
         'chain_id': str(block.chainId),
-        'created': p_dateTimeToDict(block.created),
+        'created': str(int(round(block.created.timestamp()))),
         'meta': {
             'blockPrevHash': str(meta['blockPrevHash']),
             'blockAnchorHash': str(meta['blockAnchorHash']),
