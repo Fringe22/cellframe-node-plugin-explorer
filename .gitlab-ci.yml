@@ -5,7 +5,7 @@ plugin_develop_update:
   - cd /home/gitlab-runner/playbooks/sites_deploy/
   - ansible-playbook plugin_explorer_update.yml
   variables:
-    host_deploy: explorer_develop
+    host_deploy: explorer_develop explorer_scorpion
   tags:
     - plugin-explorer
 
