@@ -145,11 +145,13 @@ def init():
                 elif name_cs == "block_ton":
                     workBlock.load_cache(str(net), str(chain))
                     logIt.notice("The initial build of the blocks cache on the "+str(net)+" network and the primary "+str(chain)+" has been completed.")
-                    chain.addAtomNotify(workBlock.insert_block_cache, net)
+                    obj = [net, chain]
+                    chain.addAtomNotify(workBlock.insert_block_cache, obj)
                 elif name_cs == "esbocs":
                     workBlock.load_cache(str(net), str(chain))
                     logIt.notice("The initial build of the blocks cache on the "+str(net)+" network and the primary "+str(chain)+" has been completed.")
-                    chain.addAtomNotify(workBlock.insert_block_cache, net)    
+                    obj = [net, chain]
+                    chain.addAtomNotify(workBlock.insert_block_cache, obj)
             ledger = net.getLedger()
             ledger.txAddNotify(workTx.insert_tx_cache, net)
     else:

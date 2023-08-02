@@ -28,7 +28,7 @@ def load_cache(net_name, chain_name):
         for atom in atoms:
             bck = Block.fromAtom(atom)
             blocks.append({'hash': str(bck.hash), 'date': p_dateTimeToDict(bck.created)})
-            inf_bck = info(bck, net)
+            inf_bck = info(bck, net, chain)
             cache.insert(str(bck.hash), json.dumps(inf_bck).encode('utf-8'))
     logIt.debug("Insert blocks with "+str(len(blocks))+" elements")
     cache.insert("blocks", json.dumps(blocks).encode("utf-8"))
@@ -36,11 +36,11 @@ def load_cache(net_name, chain_name):
 
 
 # def insert_block_cache(atom, atom_size, net):
-def insert_block_cache(atom, net):
-    cache = cacher.Cacher("Block_" + str(net))
+def insert_block_cache(atom, obj):
+    cache = cacher.Cacher("Block_" + str(obj[0]))
     block = Block.fromAtom(atom)
     logIt.debug("Added new block in cache", "explorer")
-    info_block = info(block, net)
+    info_block = info(block, obj[0], obj[1])
     cache.insert(str(block.hash), json.dumps(info_block).encode('utf-8'))
     blocks = json.loads(cache.search('blocks'))
     blocks.insert(0, {'hash': str(block.hash), 'date': p_dateTimeToDict(block.created)})
@@ -169,8 +169,15 @@ def list_block_offset_reverse(net, chain_name, count, page):
     return res
 
 
-def list_block_offset(net, chain_name, count, page, reverse = True):
-    chain_net = Net.byName(net)
+def list_block_offset(net_name, chain_name, count, page, reverse = True):
+    chain_net = Net.byName(net_name)
+    if chain_net is None:
+        return {
+                "error": {
+                    "code": 24,
+                    "msg": "Failed to get net named " +net_name+ "."
+                 }
+            }
     chain = chain_net.getChainByName(chain_name)
     if chain is None:
         return {
@@ -200,7 +207,7 @@ def list_block_offset(net, chain_name, count, page, reverse = True):
             }
         )
     blocks = sorting(blocks, 'date')
-    res_obj = {'net': str(net), 'chain': chain_name, 'blocks': blocks}
+    res_obj = {'net': str(chain_net), 'chain': chain_name, 'blocks': blocks}
     return res_obj
 
 
@@ -215,15 +222,15 @@ def get(net, chain_name, hash):
         else:
             chain_net = Net.byName(net)
             chain = chain_net.getChainByName(chain_name)
-            iter = chain.createAtomItem(False)
+            iter = chain.createAtomIter(False)
             ptr = chain.atomFindByHash(iter, hashFast)
             bck = Block.fromAtom(ptr[0])
-            return info(bck, chain_net)
+            return info(bck, chain_net, chain)
     else:
         return {'code': 21, "msg": "The string is not in the correct hash format."}
 
 
-def info(block, chain_net):
+def info(block, chain_net, chain = None):
     meta = block.metaData
     meta_lnk = []
     for el in meta['links']:
@@ -235,7 +242,7 @@ def info(block, chain_net):
     logIt.debug("Reading datums")
     if datums is not None:
         for datum in datums:
-            p_datums.append(workDatum.parse(datum, chain_net))
+            p_datums.append(workDatum.parse(datum, chain_net, chain))
     else:
         logIt.notice("Can't get datums from block: "+str(block.hash))
     obj = {

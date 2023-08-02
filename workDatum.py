@@ -1,8 +1,12 @@
 from common import *
+from CellFrame.Consensus import Block
 
 
-def parse(datum, chain_net):
+def parse(datum, chain_net, chain = None):
     inf_datum_data = None
+    lrt = "Unknown"
+    if chain is not None:
+        lrt = chain_net.verifyCodeToStr(datum, Block.ledgerRetCode(chain, datum.hash))
     if datum.isDatumTX() == True:
         tx = datum.getDatumTX()
         inf_datum_data = {
@@ -53,11 +57,21 @@ def parse(datum, chain_net):
                     'data': token_decl.data
                 }
             }
-    datum_dict = {
-        'size': datum.getSize(),
-        'version': datum.versionStr,
-        'created': str(int(round(datum.tsCreated.timestamp()))),
-        'type': datum.getTypeStr(),
-        'data': inf_datum_data
-    }
+    if chain is not None:
+        datum_dict = {
+            'size': datum.getSize(),
+            'version': datum.versionStr,
+            'created': str(int(round(datum.tsCreated.timestamp()))),
+            'type': datum.getTypeStr(),
+            'ledgerCode': lrt,
+            'data': inf_datum_data
+        }
+    else:
+        datum_dict = {
+            'size': datum.getSize(),
+            'version': datum.versionStr,
+            'created': str(int(round(datum.tsCreated.timestamp()))),
+            'type': datum.getTypeStr(),
+            'data': inf_datum_data
+        }
     return datum_dict
