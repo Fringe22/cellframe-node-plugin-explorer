@@ -4,93 +4,88 @@ from DAP.Network import ServerCore, HttpSimple
 from CellFrame.Network import Net
 from CellFrame.Chain import ChainAddr, Mempool
 from CellFrame import AppCliServer
+from cfhelpers.cellframenet import WalletInfo
+from cfhelpers.helpers import json_dump
 import common
 import workDag
 import workTx
 import workBlock
-import json
+from urllib.parse import parse_qs
 
 
-class httpHandler:
-    class Handler:
-        def __init__(self, method, func):
-            self.method = method
-            self.handler = func
-
-    def __init__(self):
-        self.arr = []
-    def add(self, method, func):
-        self.arr.append(self.Handler(method, func))
-    def processor(self, sh, httpCode):
-        pre_args = sh.query.split("&")
-        if pre_args[0] == sh.query:
-            logIt.dap("sh.query is not method")
-            ret_str = "Hello world! This is API for blockchain explorer"
-            sh.replyAdd(ret_str.encode('utf-8'))
-            httpCode.set(200)
-            return
-        args = dict()
-        for item in pre_args:
-            tmp = item.split("=")
-            args[tmp[0]] = tmp[1]
-        method = args.get("method", None)
-        ret_str = "Hello world! This is API for blockchain explorer"
-        for mth in self.arr:
-            if mth.method == method:
-                ret_str = mth.handler(args)
-                sh.replyAdd(ret_str.encode('utf-8'))
-                httpCode.set(200)
-                return
 
 
-# def parting(xs, parts):
-#     part_len = ceil(len(xs)/parts)
-#     return [xs[part_len*k:part_len*(k+1)] for k in range(parts)]
+def http_hundler(http, code):
+    api_methods = {
+                "w_addr": total_balance,
+                "dagListCount": workDag.http_handler_dag_list_count,
+                "dagListLimited": workDag.http_handler_dag_list_limited,
+                "dag": workDag.http_handler_dag_info,
+                "txListLimited": workTx.http_handler_list,
+                "txListMempool": workTx.http_handler_tx_list_mempool,
+                "txListCount": workTx.http_handler_list_count,
+                "tx": workTx.http_handler_tx,
+                "txValidation": workTx.http_handler_tx_validation,
+                "blockListLimited": workBlock.http_handler_block_list,
+                "blockListCount": workBlock.http_handler_block_list_count,
+                "block": workBlock.http_handler_block,
+                "extractTxBlock": workBlock.http_handler_extract_tx_from_block
+            }
+
+    query = parse_qs(http.query)
+    if not query or "method" not in query.keys():
+        http.replyAdd(json.dumps("Hello world! This is API for staking service"))
+        code.set(200)
+        return
+
+    method = query["method"][0]
+
+    if method not in api_methods.keys():
+        http.replyAdd(json_dump({"error": "API method not defined", "code": 2}))
+        code.set(200)
+        return
+
+    res, rcode = api_methods[method](query)
+    http.replyAdd(json_dump(res))
+    code.set(rcode)
 
 
-def walletInfo(args):
-    val = common.is_valid_args(args, False, False, True)
-    if val[0] is False:
-        res = json.dumps(val[1])
-    else:
-        # ret_str = json.dumps(process_walletInfo(addr))
-        addr = ChainAddr.fromStr(args.get('addr'))
-        if addr is None:
-            return json.dumps({
-                "error": {
-                    "code": 24,
-                    "msg": "Failed to get node address from "+str(args.get('addr'))+" string representation."
-                }
-            })
-        net_id = addr.getNetId()
-        chain_net = Net.byId(net_id)
-        ledger = chain_net.getLedger()
-        tokens = ledger.addrGetTokenTickerAllFast(addr)
-        arr_tokens = []
-        if len(tokens) > 0:
-            for token in tokens:
-                balance = ledger.calcBalance(addr, token)
-                arr_tokens.append({'token':token, 'coins': balance.coins, 'datoshi':str(balance)})
-        res = {'addr': str(addr), "net": chain_net.getName(), "balance": arr_tokens}
-        return json.dumps(res)
+def total_balance(args):
+    wallet_info = WalletInfo(args.get('addr'))
+    return wallet_info.total_balance(args)
 
 
 nets = Net.getNets()
-hhttp = httpHandler()
-hhttp.add("w_addr", walletInfo)
-hhttp.add("dagListCount", workDag.http_handler_dag_list_count)
-hhttp.add("dagListLimited", workDag.http_handler_dag_list_limited)
-hhttp.add("dag", workDag.http_handler_dag_info)
-hhttp.add("txListLimited", workTx.http_handler_list)
-hhttp.add("txListMempool", workTx.http_handler_tx_list_mempool)
-hhttp.add("txListCount", workTx.http_handler_list_count)
-hhttp.add("tx", workTx.http_handler_tx)
-hhttp.add("txValidation", workTx.http_handler_tx_validation)
-hhttp.add("blockListLimited", workBlock.http_handler_block_list)
-hhttp.add("blockListCount", workBlock.http_handler_block_list_count)
-hhttp.add("block", workBlock.http_handler_block)
-hhttp.add("extractTxBlock", workBlock.http_handler_extract_tx_from_block)
 
+
+def cache_reload(argv, indexStrReply):
+    if argv[1] is "reload":
+        subargv = argv[2:]
+        net = None
+        chain = None
+        en_tx = False
+        for i in range(0, len(subargv)):
+            if subargv[i] == "-net":
+                net = subargv[i + 1]
+            if subargv[i] == "-chain":
+                chain = subargv[i + 1]
+            if subargv[i] == "-txs":
+                en_tx = True
+
+        if en_tx == True:
+            workTx.cache_load(net)
+            AppCliServer.setReplyText("Cache transactions reload from net "+net, indexStrReply)
+        else:
+            if chain == "zerochain":
+                workDag.load_cache(net, "zerochain")
+            elif chain == "main":
+                workBlock.load_cache(net, "main")
+            else:
+                AppCliServer.setReplyText("You have entered an unsupported caching chain.", indexStrReply)
+                return
+            AppCliServer.setReplyText("Cache reload from net "+net+" chain "+chain, indexStrReply)
+    else:
+        AppCliServer.setReplyText("Action for command cache_explorer unknown", indexStrReply)
 
 def cache_reload(argv, indexStrReply):
     if argv[1] == "reload":
