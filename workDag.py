@@ -206,23 +206,9 @@ def get(net, chain_name, hash):
             }
         }
     event_hash = HashFast.fromString(hash)
-    if event_hash is None:
-        return {
-            "error": {
-                "code": 21,
-                "msg": "Failed to convert the string representation of the hash '" + str(
-                    hash) + "' to an object of type HashFast. The string hash may have been malformed."
-            }
-        }
     dag = chain.getDag()
     event = dag.findByHash(event_hash)
-    if event == None:
-        return {
-            "error": {
-                "code": 14,
-                "msg": "Datum in the network and chain by hash was not found."
-            }
-        }
+
     else:
         return info(event, chain_net)
 
@@ -234,8 +220,7 @@ def info(event, chain_net):
         links_arr.append(filter(str(link), '\u0000'))
     datum = event.datum
     datum_dict = workDatum.parse(datum, chain_net)
-    signs = event.signs
-    signs_array = getSignsDictInArr(signs, chain_net)
+    signs_array = getSignsDictInArr(event.signs, chain_net)
     dag_event = {
         'version': event.version,
         'round_id': event.roundId,
