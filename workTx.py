@@ -18,7 +18,10 @@ def cache_load(net_name):
     ledger = net.getLedger()
     count_tx = ledger.countFromTo()
     cache.insert("count", str(count_tx).encode("utf-8"))
-    datums_tx = ledger.getTransactions(count_tx, 1, True)
+    try:
+        datums_tx = ledger.getTransactions(count_tx, 1, True)
+    except:
+        datums_tx = ledger.getTransactions(count_tx, 1, True, False)
     transactions = []
     if datums_tx is not None:
         for tx in datums_tx:
