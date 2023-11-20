@@ -159,9 +159,15 @@ def list_tx(net, count, reverse, page=1, ):
     transactions = []
 
     if reverse == None:
-        datums_tx = ledger.getTransactions(count, page, True)
+        try:
+            datums_tx = ledger.getTransactions(count, page, True)
+        except:
+            datums_tx = ledger.getTransactions(count, page, True, False)
     else:
-        datums_tx = ledger.getTransactions(count, page, False)
+        try:
+            datums_tx = ledger.getTransactions(count, page, False)
+        except:
+            datums_tx = ledger.getTransactions(count, page, False, False)
     if datums_tx is None:
         return {"error":{"code":22, "msg":"Failed to get transactions from the specified page."}}
     for datum_tx in datums_tx:
