@@ -78,8 +78,7 @@ def http_handler_list(args):
                 tx_list = list_tx(net, int(count), None, int(page))
             else:
                 tx_list = list_tx(net, int(count), True, int(page))
-            ret_str = json.dumps({'transactions': tx_list})
-            return ret_str
+            return tx_list
 
 
 
@@ -173,13 +172,21 @@ def list_tx(net, count, reverse, page=1, ):
     for datum_tx in datums_tx:
         obj_tx = info(datum_tx, chain_net, isToken=True)
         transactions.append(obj_tx)
-    txs = sorting(transactions, 'dateTime')
-    if reverse == None:
-        txs = txs
+    offset = int(count) * int(page)
+    if int(page) < 2:
+        offset = 0
     else:
-        txs = list(reversed(txs))
-    res = {'transactions': txs}
-    return res
+        offset = int(count) * (int(page) - 1)
+    if reverse is None:
+        end = offset + int(count)
+        tx_list = transactions[offset: end]
+    else:
+        start = len(arr) - offset
+        if int(page) < 2:
+            start = len(arr) - int(count)
+        tx_list = transactions[start: len(arr)][::-1]
+
+    return json.dumps({'transactions': tx_list})
 
 
 def info(datum_tx, chain_net, isIn = False, isOut = False, isToken = False, isSign = False, isOutCond = False,):
@@ -338,3 +345,4 @@ def get_verifications(net, hash):
         return {"error": {"code": 28, "msg": "Could not find transaction by hash."}}
     else:
         return {'code': 21, "msg": "The string is not in the correct hash format."}
+
