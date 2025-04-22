@@ -4,11 +4,18 @@ from DAP.Network import ServerCore, HttpSimple
 from CellFrame.Network import Net
 from CellFrame.Chain import ChainAddr, Mempool
 from CellFrame import AppCliServer
+from apscheduler.schedulers.background import BackgroundScheduler
+from price_pulse.price import get_price
+from price_pulse import pair_table
+from workGDB import *
 import common
 import workDag
 import workTx
 import workBlock
 import json
+
+scheduler = BackgroundScheduler()
+token_prices = GDBTable("token_prices")
 
 
 class httpHandler:
@@ -48,6 +55,8 @@ class httpHandler:
 #     return [xs[part_len*k:part_len*(k+1)] for k in range(parts)]
 
 
+
+
 def walletInfo(args):
     val = common.is_valid_args(args, False, False, True)
     if val[0] is False:
@@ -74,6 +83,41 @@ def walletInfo(args):
         res = {'addr': str(addr), "net": chain_net.getName(), "balance": arr_tokens}
         return json.dumps(res)
 
+def update_token_prices():
+    results = {}
+    for token in pair_table.tokens:
+        price_data = get_price(token["ticker"])
+        if price_data:
+            price_to_usdt = price_data[token["ticker"]]
+            token_prices.set(token["contract"], {
+                "ticker": token["ticker"],
+                "comment": token["comment"],
+                "price_to_usdt": price_to_usdt
+            })
+            results[token["ticker"]] = price_data
+        else:
+            logIt.notice(f"Token price {token['ticker']} not found.")
+    return json.dumps(results)
+
+def get_filtered_prices(args):
+
+    ticker = args.get("ticker")
+    min_price = float(args.get("min_price", 0))
+    max_price = float(args.get("max_price", float('inf')))
+
+
+    all_prices = token_prices.group_list()
+
+    filtered_data = [
+        token for token in all_prices
+        if (ticker is None or token['ticker'] == ticker) and
+           min_price <= token['price_to_usdt'] <= max_price
+    ]
+
+    return json.dumps(filtered_data)
+
+
+
 
 nets = Net.getNets()
 hhttp = httpHandler()
@@ -90,6 +134,8 @@ hhttp.add("blockListLimited", workBlock.http_handler_block_list)
 hhttp.add("blockListCount", workBlock.http_handler_block_list_count)
 hhttp.add("block", workBlock.http_handler_block)
 hhttp.add("extractTxBlock", workBlock.http_handler_extract_tx_from_block)
+hhttp.add("get_filtered_prices", get_filtered_prices)
+
 
 
 def cache_reload(argv, indexStrReply):
@@ -129,6 +175,8 @@ def init():
     This function is needed to work with the explorer cache.
         reload - reload cache additional options -net <net_name> -chain <chain_name> or -txs
    """)
+    scheduler.add_job(update_token_prices, 'interval', minutes=30)
+    scheduler.start()
     if cache_enable == "true":
         logIt.notice("Start writing cache")
         for net in nets:
